@@ -9,6 +9,7 @@
 #include "Components/Image.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
+#include "Engine/Texture2D.h"
 
 void UCombatPlayerHUDWidget::NativeConstruct()
 {
