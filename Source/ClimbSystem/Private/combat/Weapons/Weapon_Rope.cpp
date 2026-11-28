@@ -1203,6 +1203,8 @@ void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 	// ------------------------------------------------------------------
 	const float SpinUpDuration = FMath::Max(0.01f, SwingVisualSpinUpDuration);
 	const float Speed01 = FMath::Clamp(SwingVisualElapsed / SpinUpDuration, 0.0f, 1.0f);
+	const float Alpha = Speed01;
+	const float SpinUp = 1.0f;
 	// Integrate the angular-speed ramp so the orbit accelerates smoothly, then
 	// continues indefinitely at SwingVisualTurns revolutions per second.
 	const float IntegratedRotationTime = SwingVisualElapsed < SpinUpDuration
