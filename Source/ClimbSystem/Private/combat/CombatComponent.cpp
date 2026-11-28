@@ -64,6 +64,7 @@ void UCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		World->GetTimerManager().ClearTimer(StaggerRecoveryTimer);
 	}
 	ClearParryTimers();
+	CancelRopeAction(true);
 	if (AWeapon_Bow* Bow = Cast<AWeapon_Bow>(CurrentWeapon)) Bow->CancelDraw();
 	StopActiveAttack(true, true, 0.0f);
 	if (bWeaponSwapActive && OwningCharacter.IsValid() && OwningCharacter->GetMesh())
@@ -124,6 +125,7 @@ void UCombatComponent::EquipWeapon(EWeaponType NewWeaponType)
 
 void UCombatComponent::BeginWeaponSwap(EWeaponType NewWeaponType)
 {
+	CancelRopeAction(true);
 	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
 	{
 		Character->EndAimCameraMode();
@@ -332,6 +334,34 @@ AWeaponBase* UCombatComponent::GetWeapon(EWeaponType Type) const
 
 void UCombatComponent::HandleAttackInput()
 {
+	if (CurrentWeaponType == EWeaponType::Rope)
+	{
+		if (RopeActionState != ERopeActionState::Ready || !bRopeAimInputHeld || bWeaponSwapActive
+			|| !OwningCharacter.IsValid() || !OwningCharacter->GetMesh()) return;
+
+		AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon);
+		if (!IsValid(Rope)) return;
+		UAnimMontage* ThrowMontage = IsOwnerMounted() && IsValid(Rope->MountedThrowMontage)
+			? Rope->MountedThrowMontage.Get() : Rope->ThrowMontage.Get();
+		UAnimInstance* Anim = OwningCharacter->GetMesh()->GetAnimInstance();
+		if (!IsValid(ThrowMontage) || !Anim) return;
+
+		RopeActionState = ERopeActionState::Throwing;
+		Rope->BeginSwing();
+		ActiveRopeActionMontage = ThrowMontage;
+		const uint64 Token = ++RopeActionToken;
+		const float Duration = Anim->Montage_Play(ThrowMontage);
+		if (Duration <= 0.0f)
+		{
+			CancelRopeAction(false);
+			return;
+		}
+		FOnMontageEnded EndDelegate;
+		EndDelegate.BindUObject(this, &UCombatComponent::OnRopeThrowMontageEnded, Token);
+		Anim->Montage_SetEndDelegate(EndDelegate, ThrowMontage);
+		return;
+	}
+
 	if (!OwningCharacter.IsValid() || !IsValid(CurrentWeapon) || bWeaponSwapActive
 		|| CurrentCombatState == ECombatState::Dead
 		|| AnimationState.DefenseState != ECombatDefenseState::None
@@ -441,6 +471,177 @@ void UCombatComponent::HandleAICombatAttack(bool bHeavyAttack)
 	RequestedAIStartingAttackIndex = MatchingAttacks[FMath::RandRange(0, MatchingAttacks.Num() - 1)];
 	HandleAttackInput();
 	RequestedAIStartingAttackIndex = INDEX_NONE;
+}
+
+bool UCombatComponent::BeginRopeAim()
+{
+	if (CurrentWeaponType != EWeaponType::Rope || !IsValid(CurrentWeapon) || !OwningCharacter.IsValid()
+		|| !OwningCharacter->GetMesh() || bWeaponSwapActive || RopeActionState != ERopeActionState::None
+		|| (CurrentCombatState != ECombatState::Idle && CurrentCombatState != ECombatState::Recovering)
+		|| AnimationState.DefenseState != ECombatDefenseState::None
+		|| CurrentCombatState == ECombatState::Dead || CurrentCombatState == ECombatState::Finishing
+		|| CurrentCombatState == ECombatState::Staggered)
+	{
+		return false;
+	}
+
+	AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon);
+	UAnimInstance* Anim = OwningCharacter->GetMesh()->GetAnimInstance();
+	if (!IsValid(Rope) || !Anim) return false;
+
+	bRopeAimInputHeld = true;
+	RopeActionState = ERopeActionState::Entering;
+	const bool bMounted = IsOwnerMounted();
+	UAnimMontage* EnterMontage = bMounted && IsValid(Rope->MountedEnterAimMontage)
+		? Rope->MountedEnterAimMontage.Get() : Rope->EnterAimMontage.Get();
+	if (!IsValid(EnterMontage))
+	{
+		BeginRopeReadyState();
+		return true;
+	}
+
+	ActiveRopeActionMontage = EnterMontage;
+	const uint64 Token = ++RopeActionToken;
+	const float Duration = Anim->Montage_Play(EnterMontage);
+	if (Duration <= 0.0f)
+	{
+		ActiveRopeActionMontage = nullptr;
+		BeginRopeReadyState();
+		return true;
+	}
+	FOnMontageEnded EndDelegate;
+	EndDelegate.BindUObject(this, &UCombatComponent::OnRopeEnterMontageEnded, Token);
+	Anim->Montage_SetEndDelegate(EndDelegate, EnterMontage);
+	return true;
+}
+
+void UCombatComponent::EndRopeAim()
+{
+	if (RopeActionState == ERopeActionState::None || RopeActionState == ERopeActionState::Throwing) return;
+	bRopeAimInputHeld = false;
+	if (RopeActionState == ERopeActionState::Entering && IsValid(ActiveRopeActionMontage)
+		&& OwningCharacter.IsValid() && OwningCharacter->GetMesh())
+	{
+		if (UAnimInstance* Anim = OwningCharacter->GetMesh()->GetAnimInstance())
+		{
+			if (Anim->Montage_IsPlaying(ActiveRopeActionMontage))
+			{
+				Anim->Montage_Stop(0.08f, ActiveRopeActionMontage);
+				return;
+			}
+		}
+	}
+	BeginRopeExit();
+}
+
+void UCombatComponent::BeginRopeReadyState()
+{
+	if (RopeActionState != ERopeActionState::Entering || !bRopeAimInputHeld) return;
+	ActiveRopeActionMontage = nullptr;
+	RopeActionState = ERopeActionState::Ready;
+	if (AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon)) Rope->BeginSwingVisual();
+}
+
+void UCombatComponent::BeginRopeExit()
+{
+	if (RopeActionState == ERopeActionState::None || RopeActionState == ERopeActionState::Throwing) return;
+	if (AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon)) Rope->CancelSwingBeforeRelease();
+	RopeActionState = ERopeActionState::Exiting;
+	const bool bMounted = IsOwnerMounted();
+	AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon);
+	UAnimMontage* ExitMontage = IsValid(Rope)
+		? (bMounted && IsValid(Rope->MountedExitAimMontage) ? Rope->MountedExitAimMontage.Get() : Rope->ExitAimMontage.Get())
+		: nullptr;
+	UAnimInstance* Anim = OwningCharacter.IsValid() && OwningCharacter->GetMesh()
+		? OwningCharacter->GetMesh()->GetAnimInstance() : nullptr;
+	if (!IsValid(ExitMontage) || !Anim)
+	{
+		FinishRopeExit();
+		return;
+	}
+
+	ActiveRopeActionMontage = ExitMontage;
+	const uint64 Token = ++RopeActionToken;
+	const float Duration = Anim->Montage_Play(ExitMontage);
+	if (Duration <= 0.0f)
+	{
+		FinishRopeExit();
+		return;
+	}
+	FOnMontageEnded EndDelegate;
+	EndDelegate.BindUObject(this, &UCombatComponent::OnRopeExitMontageEnded, Token);
+	Anim->Montage_SetEndDelegate(EndDelegate, ExitMontage);
+}
+
+void UCombatComponent::FinishRopeExit()
+{
+	ActiveRopeActionMontage = nullptr;
+	bRopeAimInputHeld = false;
+	RopeActionState = ERopeActionState::None;
+	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
+	{
+		Character->EndAimCameraMode();
+	}
+}
+
+void UCombatComponent::CancelRopeAction(bool bStopMontage)
+{
+	const bool bHadRopeAction = RopeActionState != ERopeActionState::None || bRopeAimInputHeld;
+	UAnimMontage* MontageToStop = ActiveRopeActionMontage;
+	++RopeActionToken;
+	ActiveRopeActionMontage = nullptr;
+	bRopeAimInputHeld = false;
+	RopeActionState = ERopeActionState::None;
+	if (AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon)) Rope->CancelSwingBeforeRelease();
+
+	if (bStopMontage && IsValid(MontageToStop) && OwningCharacter.IsValid() && OwningCharacter->GetMesh())
+	{
+		if (UAnimInstance* Anim = OwningCharacter->GetMesh()->GetAnimInstance())
+		{
+			if (Anim->Montage_IsPlaying(MontageToStop)) Anim->Montage_Stop(0.08f, MontageToStop);
+		}
+	}
+
+	AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon);
+	if (bHadRopeAction && (!IsValid(Rope) || !Rope->IsRopeLifecycleActive()))
+	{
+		if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
+			Character->EndAimCameraMode();
+	}
+}
+
+void UCombatComponent::OnRopeEnterMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint64 Token)
+{
+	if (Token != RopeActionToken || Montage != ActiveRopeActionMontage || RopeActionState != ERopeActionState::Entering) return;
+	ActiveRopeActionMontage = nullptr;
+	if (bInterrupted)
+	{
+		if (!bRopeAimInputHeld) BeginRopeExit();
+		else CancelRopeAction(false);
+		return;
+	}
+	if (bRopeAimInputHeld) BeginRopeReadyState();
+	else BeginRopeExit();
+}
+
+void UCombatComponent::OnRopeExitMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint64 Token)
+{
+	if (Token != RopeActionToken || Montage != ActiveRopeActionMontage || RopeActionState != ERopeActionState::Exiting) return;
+	FinishRopeExit();
+}
+
+void UCombatComponent::OnRopeThrowMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint64 Token)
+{
+	if (Token != RopeActionToken || Montage != ActiveRopeActionMontage || RopeActionState != ERopeActionState::Throwing) return;
+	ActiveRopeActionMontage = nullptr;
+	RopeActionState = ERopeActionState::None;
+	bRopeAimInputHeld = false;
+	AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon);
+	if (IsValid(Rope) && !Rope->IsRopeLifecycleActive())
+	{
+		Rope->CancelSwingBeforeRelease();
+		if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get())) Character->EndAimCameraMode();
+	}
 }
 
 void UCombatComponent::HandleAttackReleased()
@@ -849,6 +1050,7 @@ void UCombatComponent::ResetCombo()
 
 void UCombatComponent::StopActiveAttack(bool bInterrupted, bool bStopMontage, float BlendOutTime)
 {
+	CancelRopeAction(true);
 	if (bIsStoppingAttack) return;
 	TGuardValue<bool> Guard(bIsStoppingAttack, true);
 	ActiveAttackToken = 0; // Invalidate first: Montage_Stop can invoke delegates synchronously.
@@ -899,6 +1101,7 @@ void UCombatComponent::StopActiveAttack(bool bInterrupted, bool bStopMontage, fl
 
 void UCombatComponent::EnterDeadState()
 {
+	CancelRopeAction(true);
 	if (CurrentCombatState == ECombatState::Dead)
 	{
 		return;
@@ -999,6 +1202,7 @@ bool UCombatComponent::IsLastLivingEncounterEnemy(AActor* Enemy) const
 
 void UCombatComponent::EnterFinisherState()
 {
+	CancelRopeAction(true);
 	if (CurrentCombatState == ECombatState::Dead || CurrentCombatState == ECombatState::Finishing) return;
 	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
 	{
@@ -1408,6 +1612,7 @@ void UCombatComponent::EndGuardBreak()
 
 void UCombatComponent::EnterStaggered(float RecoveryDuration)
 {
+	CancelRopeAction(true);
 	if (CurrentCombatState == ECombatState::Dead || CurrentCombatState == ECombatState::Finishing)
 	{
 		return;
