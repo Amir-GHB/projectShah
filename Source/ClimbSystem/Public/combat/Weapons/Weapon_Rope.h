@@ -30,11 +30,34 @@ public:
 	virtual void AttachToHolster(ACharacter* TargetCharacter) override;
 
 	void BeginSwing();
+	void BeginSwingVisual();
+	/** Compatibility entry point for the legacy notify state. Duration is ignored. */
 	void BeginSwingVisual(float TotalDuration);
 	void EndSwingVisual();
+	void CancelSwingBeforeRelease();
+	bool IsRopeLifecycleActive() const { return bSimulatingRope || bIsExtending || bIsPullingTarget || bIsRetracting; }
 	void ReleaseRope(const UAnimSequenceBase* SourceAnimation);
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Animation")
+	TObjectPtr<UAnimMontage> EnterAimMontage = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Animation")
+	TObjectPtr<UAnimMontage> ExitAimMontage = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Animation")
+	TObjectPtr<UAnimMontage> ThrowMontage = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Animation|Mounted")
+	TObjectPtr<UAnimMontage> MountedEnterAimMontage = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Animation|Mounted")
+	TObjectPtr<UAnimMontage> MountedExitAimMontage = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Animation|Mounted")
+	TObjectPtr<UAnimMontage> MountedThrowMontage = nullptr;
+
+	/** Legacy combined swing/throw montage retained for existing Blueprint assets. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Animation", meta = (DeprecatedProperty, DeprecationMessage = "Use EnterAimMontage, ExitAimMontage and ThrowMontage."))
 	TObjectPtr<UAnimMontage> CharacterSwingMontage = nullptr;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Visual")
@@ -52,9 +75,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "10.0"))
 	float SwingVisualRadius = 150.0f;
 
-	/** Number of complete horizontal revolutions made during the notify window. */
+	/** Horizontal revolutions per second at full speed. Tune to match the AnimBP swing loop. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "0.1", ClampMax = "10.0"))
-	float SwingVisualTurns = 3.0f;
+	float SwingVisualTurns = 1.5f;
+
+	/** Time taken to accelerate from rest to the configured full angular speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "0.01", ClampMax = "3.0"))
+	float SwingVisualSpinUpDuration = 0.35f;
 
 	/** Set to -1 for the opposite rotation direction. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "-1.0", ClampMax = "1.0"))
