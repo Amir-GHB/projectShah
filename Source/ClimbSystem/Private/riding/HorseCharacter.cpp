@@ -77,6 +77,12 @@ void AHorseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 		Enhanced->BindAction(AttackAction, ETriggerEvent::Completed, this, &AHorseCharacter::OnAttackReleased);
 		Enhanced->BindAction(AttackAction, ETriggerEvent::Canceled, this, &AHorseCharacter::OnAttackCanceled);
 	}
+	if (AimAction)
+	{
+		Enhanced->BindAction(AimAction, ETriggerEvent::Started, this, &AHorseCharacter::OnAimStarted);
+		Enhanced->BindAction(AimAction, ETriggerEvent::Completed, this, &AHorseCharacter::OnAimEnded);
+		Enhanced->BindAction(AimAction, ETriggerEvent::Canceled, this, &AHorseCharacter::OnAimEnded);
+	}
 	if (NextWeaponAction) Enhanced->BindAction(NextWeaponAction, ETriggerEvent::Started, this, &AHorseCharacter::OnNextWeapon);
 	if (ParryAction) Enhanced->BindAction(ParryAction, ETriggerEvent::Started, this, &AHorseCharacter::OnParry);
 	if (TargetLockAction) Enhanced->BindAction(TargetLockAction, ETriggerEvent::Started, this, &AHorseCharacter::OnTargetLock);
@@ -137,7 +143,7 @@ void AHorseCharacter::SetRidingState(ERidingState NewState)
 }
 
 void AHorseCharacter::SetRiderInputActions(UInputAction* Move, UInputAction* Look, UInputAction* Sprint,
-	UInputAction* Dismount, UInputAction* Attack, UInputAction* NextWeapon,
+	UInputAction* Dismount, UInputAction* Attack, UInputAction* Aim, UInputAction* NextWeapon,
 	UInputAction* Guard, UInputAction* Parry, UInputAction* TargetLock, UInputAction* Hide)
 {
 	MoveAction = Move;
@@ -145,6 +151,7 @@ void AHorseCharacter::SetRiderInputActions(UInputAction* Move, UInputAction* Loo
 	SprintAction = Sprint;
 	DismountAction = Dismount;
 	AttackAction = Attack;
+	AimAction = Aim;
 	NextWeaponAction = NextWeapon;
 	GuardAction = Guard;
 	ParryAction = Parry;
@@ -229,46 +236,31 @@ void AHorseCharacter::OnDismount(const FInputActionValue& Value)
 
 void AHorseCharacter::OnAttackStarted(const FInputActionValue& Value)
 {
-	UCombatComponent* Combat = RiderCombatComponent.Get();
-	ACombatCharacterBase* Rider = Cast<ACombatCharacterBase>(CurrentRider.Get());
-	if (!Combat) return;
-	if (Combat->CurrentWeaponType == EWeaponType::Rope
-		&& (Combat->CurrentCombatState == ECombatState::Idle || Combat->CurrentCombatState == ECombatState::Recovering)
-		&& Combat->GetAnimationState().DefenseState == ECombatDefenseState::None)
-	{
-		bMountedRopeAimInputHeld = true;
-		if (Rider) Rider->BeginAimCameraMode();
-		return;
-	}
-	Combat->HandleAttackInput();
+	if (UCombatComponent* Combat = RiderCombatComponent.Get()) Combat->HandleAttackInput();
 }
 
 void AHorseCharacter::OnAttackReleased(const FInputActionValue& Value)
 {
-	UCombatComponent* Combat = RiderCombatComponent.Get();
-	if (!Combat) return;
-	if (bMountedRopeAimInputHeld)
-	{
-		bMountedRopeAimInputHeld = false;
-		Combat->HandleAttackInput();
-		if (Combat->CurrentCombatState != ECombatState::Attacking && Combat->CurrentCombatState != ECombatState::ComboWindow)
-		{
-			if (ACombatCharacterBase* Rider = Cast<ACombatCharacterBase>(CurrentRider.Get())) Rider->EndAimCameraMode();
-		}
-		return;
-	}
-	Combat->HandleAttackReleased();
-	Combat->CancelAttackInput();
+	if (UCombatComponent* Combat = RiderCombatComponent.Get()) Combat->HandleAttackReleased();
 }
 
 void AHorseCharacter::OnAttackCanceled(const FInputActionValue& Value)
 {
-	if (bMountedRopeAimInputHeld)
-	{
-		bMountedRopeAimInputHeld = false;
-		if (ACombatCharacterBase* Rider = Cast<ACombatCharacterBase>(CurrentRider.Get())) Rider->EndAimCameraMode();
-	}
 	if (UCombatComponent* Combat = RiderCombatComponent.Get()) Combat->CancelAttackInput();
+}
+
+void AHorseCharacter::OnAimStarted(const FInputActionValue& Value)
+{
+	UCombatComponent* Combat = RiderCombatComponent.Get();
+	ACombatCharacterBase* Rider = Cast<ACombatCharacterBase>(CurrentRider.Get());
+	if (!Combat || !Rider || Combat->CurrentWeaponType != EWeaponType::Rope) return;
+	Rider->BeginAimCameraMode();
+	if (!Combat->BeginRopeAim()) Rider->EndAimCameraMode();
+}
+
+void AHorseCharacter::OnAimEnded(const FInputActionValue& Value)
+{
+	if (UCombatComponent* Combat = RiderCombatComponent.Get()) Combat->EndRopeAim();
 }
 
 void AHorseCharacter::OnNextWeapon(const FInputActionValue& Value)
