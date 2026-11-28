@@ -147,6 +147,13 @@ bool UDamageReactionComponent::PlayReaction(UAnimMontage* Montage, float Previou
 		return false;
 	}
 
+	// Any hit reaction interrupts the rope's pre-throw stance. If the rope has
+	// already been released, CancelRopeAction preserves its active simulation.
+	if (UCombatComponent* Combat = Character->FindComponentByClass<UCombatComponent>())
+	{
+		Combat->CancelRopeAction(true);
+	}
+
 	if (IsValid(ActiveReactionMontage) && AnimInstance->Montage_IsPlaying(ActiveReactionMontage))
 	{
 		AnimInstance->Montage_Stop(FMath::Max(0.0f, PreviousMontageBlendOutTime), ActiveReactionMontage);
