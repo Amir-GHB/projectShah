@@ -253,7 +253,6 @@ private:
 	bool bSwingVisualActive = false;
 	bool bRestoreAimCameraWhenRopeLifecycleEnds = false;
 	float SwingVisualElapsed = 0.0f;
-	float SwingVisualDuration = 0.0f;
 	FVector SwingHookPosition = FVector::ZeroVector;
 	FVector SwingHookVelocity = FVector::ZeroVector;
 	bool bSwingHookInitialized = false;
