@@ -1168,21 +1168,7 @@ void AWeapon_Rope::ResetRopeVisual()
 	}
 }
 
-namespace
-{
-	// Swing-visual shaping constants. Tunable motion parameters live on the weapon Blueprint.
-	// Preserve the original normalized acceleration window for the radius and overhead lift shaping.
-	constexpr float GSwingSpinUpFraction = 0.35f;
-	// The orbit starts at this fraction of SwingVisualRadius and grows to full
-	// radius during the spin-up (centrifugal pay-out).
-	constexpr float GSwingStartRadiusFraction = 0.30f;
-	// Fraction of the swing used to lift the orbit up to head height.
-	constexpr float GSwingRaiseFraction = 0.25f;
-	// Minimum height of the orbit plane above the top of the capsule.
-	constexpr float GSwingOverheadClearance = 25.0f;
-	// How far the middle of the rope bows backwards, as a fraction of the radius.
-	constexpr float GSwingTrailFraction = 0.35f;
-}
+
 
 void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 {
@@ -1205,7 +1191,7 @@ void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 	// little back-and-forth jiggle instead of a circle.
 	// ------------------------------------------------------------------
 	const float SpinUpDuration = FMath::Max(0.01f, SwingVisualSpinUpDuration);
-	const float SpinUp = GSwingSpinUpFraction;
+	const float SpinUp = SwingVisualSpinUpFraction;
 	const float Alpha = FMath::Clamp(SwingVisualElapsed / SpinUpDuration, 0.0f, 1.0f) * SpinUp;
 	const float Speed01 = FMath::Clamp(Alpha / SpinUp, 0.0f, 1.0f);
 	// Integrate the angular-speed ramp so the orbit accelerates smoothly, then
@@ -1239,13 +1225,13 @@ void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 	const float CapsuleHalfHeight = (IsValid(Character) && Character->GetCapsuleComponent())
 		? Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
 	const float HeadTopZ = (IsValid(Character) ? Character->GetActorLocation().Z : Hand.Z) + CapsuleHalfHeight;
-	const float OverheadZ = FMath::Max(Hand.Z, HeadTopZ + GSwingOverheadClearance);
-	const float Raise = FMath::SmoothStep(0.0f, GSwingRaiseFraction, Alpha);
+	const float OverheadZ = FMath::Max(Hand.Z, HeadTopZ + SwingVisualOverheadClearance);
+	const float Raise = FMath::SmoothStep(0.0f, SwingVisualRaiseFraction, Alpha);
 	const FVector OrbitCenter(Hand.X, Hand.Y, FMath::Lerp(Hand.Z, OverheadZ, Raise));
 
 	const float FullRadius = FMath::Max(10.0f, SwingVisualRadius);
 	const float Radius = FMath::Lerp(
-		FullRadius * GSwingStartRadiusFraction, FullRadius,
+		FullRadius * SwingVisualStartRadiusFraction, FullRadius,
 		FMath::SmoothStep(0.0f, SpinUp, Alpha));
 
 	const FVector HookPosition = OrbitCenter + Radial * Radius
@@ -1266,7 +1252,7 @@ void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 	// ------------------------------------------------------------------
 	const int32 SegmentCount = FMath::Clamp(
 		SwingVisualSegmentCount, 1, FMath::Min(6, RopeSegments.Num()));
-	const float TrailLength = Radius * GSwingTrailFraction * Speed01;
+	const float TrailLength = Radius * SwingVisualTrailFraction * Speed01;
 	const float Droop = FMath::Max(0.0f, SwingRopeSag) * (1.0f - 0.85f * Speed01);
 
 	TArray<FVector, TInlineAllocator<8>> WorldPoints;
