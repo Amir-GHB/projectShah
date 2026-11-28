@@ -115,6 +115,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> AttackAction;
 
+	/** Hold input for the rope's ready stance; separate from the left-click throw input. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> AimAction;
+
 	/** Held input for entering/leaving the sustained guard stance. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> GuardAction;
@@ -150,6 +154,8 @@ protected:
 	void OnAttackTriggered(const FInputActionValue& Value);
 	void OnAttackReleased(const FInputActionValue& Value);
 	void OnAttackCanceled(const FInputActionValue& Value);
+	void OnAimStarted(const FInputActionValue& Value);
+	void OnAimEnded(const FInputActionValue& Value);
 	void OnGuardStarted(const FInputActionValue& Value);
 	void OnGuardEnded(const FInputActionValue& Value);
 	void OnParryTriggered(const FInputActionValue& Value);
@@ -160,7 +166,6 @@ protected:
 	void OnHideOnHorseTriggered(const FInputActionValue& Value);
 	void OnHideOnHorseReleased(const FInputActionValue& Value);
 
-	bool bRopeAimInputHeld = false;
 	bool bAimCameraModeActive = false;
 	bool bAimCameraTransitionActive = false;
 	float DefaultCameraArmLength = 320.0f;
