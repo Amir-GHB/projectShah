@@ -134,6 +134,26 @@ void AWeapon_Rope::AttachToHolster(ACharacter* TargetCharacter)
 	Super::AttachToHolster(TargetCharacter);
 }
 
+bool AWeapon_Rope::PrepareForNewAim()
+{
+	if (!IsRopeLifecycleActive())
+	{
+		return true;
+	}
+
+	// A target is assigned at release time, before the rope physically reaches
+	// it. Preserve that in-flight/caught rope and its pull/retraction lifecycle.
+	// Only a throw with no valid target is considered an abandoned miss.
+	if (PullTarget.IsValid() || bIsPullingTarget || bIsRetracting || !bSimulatingRope)
+	{
+		return false;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[AWeapon_Rope] Resetting previous missed throw for a new aim attempt."));
+	ResetRopeVisual();
+	return true;
+}
+
 void AWeapon_Rope::BeginSwing()
 {
 	// Preserve the already-running ready-state orbit when the player commits to a throw.
