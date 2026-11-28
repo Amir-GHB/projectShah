@@ -24,6 +24,7 @@ void UDamageHandlerComponent::BeginPlay()
 	CurrentPoise = FMath::Max(0.0f, MaxPoise);
 	bPoiseBroken = CurrentPoise <= 0.0f;
 	bIsDead = CurrentHealth <= 0.0f;
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
 	CreateDiagnosticHealthBar();
 }
 
