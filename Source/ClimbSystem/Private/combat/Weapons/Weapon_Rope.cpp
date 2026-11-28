@@ -206,13 +206,22 @@ void AWeapon_Rope::EndSwingVisual()
 
 void AWeapon_Rope::ReleaseRope(const UAnimSequenceBase* SourceAnimation)
 {
-	UAnimMontage* ExpectedThrowMontage = ThrowMontage;
+	// New flow validates against ThrowMontage. Keep the old combined montage as
+	// a fallback for existing legacy attack setups that have not migrated yet.
+	UAnimMontage* ExpectedThrowMontage = IsValid(ThrowMontage)
+		? ThrowMontage.Get() : CharacterSwingMontage.Get();
 	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
 	{
-		if (Character->RidingComponent && Character->RidingComponent->IsMounted()
-			&& IsValid(MountedThrowMontage))
+		if (Character->RidingComponent && Character->RidingComponent->IsMounted())
 		{
-			ExpectedThrowMontage = MountedThrowMontage;
+			if (IsValid(MountedThrowMontage))
+			{
+				ExpectedThrowMontage = MountedThrowMontage;
+			}
+			else if (!IsValid(ThrowMontage) && IsValid(WeaponConfig.MountedAttackComboMontage))
+			{
+				ExpectedThrowMontage = WeaponConfig.MountedAttackComboMontage;
+			}
 		}
 	}
 
