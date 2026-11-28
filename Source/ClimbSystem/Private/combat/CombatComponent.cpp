@@ -634,12 +634,14 @@ void UCombatComponent::OnRopeEnterMontageEnded(UAnimMontage* Montage, bool bInte
 
 void UCombatComponent::OnRopeExitMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint64 Token)
 {
+	(void)bInterrupted;
 	if (Token != RopeActionToken || Montage != ActiveRopeActionMontage || RopeActionState != ERopeActionState::Exiting) return;
 	FinishRopeExit();
 }
 
 void UCombatComponent::OnRopeThrowMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint64 Token)
 {
+	(void)bInterrupted;
 	if (Token != RopeActionToken || Montage != ActiveRopeActionMontage || RopeActionState != ERopeActionState::Throwing) return;
 	ActiveRopeActionMontage = nullptr;
 	RopeActionState = ERopeActionState::None;
