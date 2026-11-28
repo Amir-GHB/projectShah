@@ -225,6 +225,7 @@ void AHorseCharacter::OnSprintEnded(const FInputActionValue& Value) { SetSprinti
 void AHorseCharacter::OnDismount(const FInputActionValue& Value)
 {
 	if (UCombatComponent* Combat = RiderCombatComponent.Get()) Combat->CancelRopeAction(true);
+	if (ACombatCharacterBase* Rider = Cast<ACombatCharacterBase>(CurrentRider.Get())) Rider->EndAimCameraMode();
 	if (ACharacter* Rider = CurrentRider.Get())
 	{
 		if (URidingComponent* Riding = Rider->FindComponentByClass<URidingComponent>())
