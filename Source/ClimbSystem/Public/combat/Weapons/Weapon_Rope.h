@@ -115,20 +115,20 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "0.0", ClampMax = "100.0"))
 	float SwingRopeSag = 24.0f;
 
-	/** Simulated hook mass. Higher values increase lag behind the rotating rope. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (DeprecatedProperty, DeprecationMessage = "The current analytic swing visual does not use this legacy physics setting."), meta = (ClampMin = "0.1", ClampMax = "50.0"))
+	/** Legacy serialized hook-mass setting; unused by the current analytic swing visual. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (ClampMin = "0.1", ClampMax = "50.0", DeprecatedProperty, DeprecationMessage = "Unused legacy setting; the current analytic swing visual does not simulate hook mass."))
 	float SwingHookMass = 8.0f;
 
-	/** Spring strength pulling the heavy hook toward its moving orbit target. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (DeprecatedProperty, DeprecationMessage = "The current analytic swing visual does not use this legacy physics setting."), meta = (ClampMin = "1.0", ClampMax = "1000.0"))
+	/** Legacy serialized spring setting; unused by the current analytic swing visual. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (ClampMin = "1.0", ClampMax = "1000.0", DeprecatedProperty, DeprecationMessage = "Unused legacy setting; the current analytic swing visual does not simulate a spring."))
 	float SwingHookSpringStrength = 180.0f;
 
-	/** Velocity damping for the hook's inertial motion. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (DeprecatedProperty, DeprecationMessage = "The current analytic swing visual does not use this legacy physics setting."), meta = (ClampMin = "0.0", ClampMax = "100.0"))
+	/** Legacy serialized damping setting; unused by the current analytic swing visual. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (ClampMin = "0.0", ClampMax = "100.0", DeprecatedProperty, DeprecationMessage = "Unused legacy setting; the current analytic swing visual does not simulate hook damping."))
 	float SwingHookDamping = 18.0f;
 
-	/** Gravity contribution applied to the hook during the overhead swing. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (DeprecatedProperty, DeprecationMessage = "The current analytic swing visual does not use this legacy physics setting."), meta = (ClampMin = "0.0", ClampMax = "2.0"))
+	/** Legacy serialized gravity setting; unused by the current analytic swing visual. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (ClampMin = "0.0", ClampMax = "2.0", DeprecatedProperty, DeprecationMessage = "Unused legacy setting; the current analytic swing visual does not simulate hook gravity."))
 	float SwingHookGravityScale = 0.2f;
 
 	/** World-independent scale applied to the hook mesh component. */
