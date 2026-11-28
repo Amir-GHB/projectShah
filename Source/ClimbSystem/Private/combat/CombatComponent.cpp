@@ -494,7 +494,7 @@ bool UCombatComponent::BeginRopeAim()
 
 	AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon);
 	UAnimInstance* Anim = OwningCharacter->GetMesh()->GetAnimInstance();
-	if (!IsValid(Rope) || !Anim || Rope->IsRopeLifecycleActive()) return false;
+	if (!IsValid(Rope) || !Anim || !Rope->PrepareForNewAim()) return false;
 
 	bRopeAimInputHeld = true;
 	RopeActionState = ERopeActionState::Entering;
