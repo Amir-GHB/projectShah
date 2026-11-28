@@ -69,9 +69,9 @@ void AWeapon_Rope::BeginPlay()
 	WeaponConfig.bEnableAttackPositioning = false;
 	WeaponConfig.TraceSocketNames.Empty();
 
-	if (!IsValid(CharacterSwingMontage))
+	if (!IsValid(ThrowMontage))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[AWeapon_Rope] CharacterSwingMontage is not assigned on %s."), *GetName());
+		UE_LOG(LogTemp, Warning, TEXT("[AWeapon_Rope] ThrowMontage is not assigned on %s."), *GetName());
 	}
 	if (!IsValid(RopeSegmentMesh))
 	{
@@ -136,33 +136,39 @@ void AWeapon_Rope::AttachToHolster(ACharacter* TargetCharacter)
 
 void AWeapon_Rope::BeginSwing()
 {
-	ResetRopeVisual();
+	// Preserve the already-running ready-state orbit when the player commits to a throw.
+	if (!bSwingVisualActive) ResetRopeVisual();
 	bSwingActive = true;
 	LastAnchorLocation = GetActorLocation();
 }
 
-void AWeapon_Rope::BeginSwingVisual(float TotalDuration)
+void AWeapon_Rope::BeginSwingVisual()
 {
 	if (bSimulatingRope || bIsExtending || bIsPullingTarget || bIsRetracting)
 	{
 		return;
 	}
 
-	// A repeated call (looping notify, several notifies per revolution) must
-	// not restart the orbit while it is still in progress. Restarting resets the
-	// angle to zero, which looks like the hook jumping back to its start point.
-	if (bSwingVisualActive && SwingVisualElapsed < SwingVisualDuration)
-	{
-		return;
-	}
-
+	if (bSwingVisualActive) return;
 	bSwingVisualActive = true;
 	SwingVisualElapsed = 0.0f;
-	SwingVisualDuration = FMath::Max(TotalDuration, KINDA_SMALL_NUMBER);
+	SwingVisualDuration = 0.0f;
 	bSwingHookInitialized = false;
 	UpdateSwingVisual(0.0f);
 }
 
+void AWeapon_Rope::BeginSwingVisual(float TotalDuration)
+{
+	BeginSwingVisual();
+}
+
+
+void AWeapon_Rope::CancelSwingBeforeRelease()
+{
+	if (IsRopeLifecycleActive()) return;
+	EndSwingVisual();
+	bSwingActive = false;
+}
 
 void AWeapon_Rope::EndSwingVisual()
 {
@@ -199,17 +205,17 @@ void AWeapon_Rope::EndSwingVisual()
 
 void AWeapon_Rope::ReleaseRope(const UAnimSequenceBase* SourceAnimation)
 {
-	UAnimMontage* ExpectedSwingMontage = CharacterSwingMontage;
+	UAnimMontage* ExpectedThrowMontage = ThrowMontage;
 	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
 	{
 		if (Character->RidingComponent && Character->RidingComponent->IsMounted()
-			&& IsValid(WeaponConfig.MountedAttackComboMontage))
+			&& IsValid(MountedThrowMontage))
 		{
-			ExpectedSwingMontage = WeaponConfig.MountedAttackComboMontage;
+			ExpectedThrowMontage = MountedThrowMontage;
 		}
 	}
 
-	if (!IsValid(ExpectedSwingMontage) || SourceAnimation != ExpectedSwingMontage
+	if (!IsValid(ExpectedThrowMontage) || SourceAnimation != ExpectedThrowMontage
 		|| !bSwingActive || !GetWorld())
 	{
 		return;
@@ -1163,13 +1169,7 @@ void AWeapon_Rope::ResetRopeVisual()
 
 namespace
 {
-	// Swing-visual shaping. Constants (not UPROPERTYs) so the header does not
-	// need to change. Promote any of them to EditAnywhere properties if you
-	// want to tune them from Blueprint.
-
-	// Fraction of the swing spent accelerating. After it the hook spins at a
-	// constant speed, so the rope is at full speed when it is released.
-	constexpr float GSwingSpinUpFraction = 0.35f;
+	// Swing-visual shaping constants. Tunable motion parameters live on the weapon Blueprint.
 	// The orbit starts at this fraction of SwingVisualRadius and grows to full
 	// radius during the spin-up (centrifugal pay-out).
 	constexpr float GSwingStartRadiusFraction = 0.30f;
@@ -1179,9 +1179,6 @@ namespace
 	constexpr float GSwingOverheadClearance = 25.0f;
 	// How far the middle of the rope bows backwards, as a fraction of the radius.
 	constexpr float GSwingTrailFraction = 0.35f;
-	// If the release notify never arrives (montage interrupted) stop this long
-	// after the planned duration instead of spinning forever.
-	constexpr float GSwingStaleGraceSeconds = 1.0f;
 }
 
 void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
@@ -1192,11 +1189,6 @@ void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 	}
 
 	SwingVisualElapsed += FMath::Max(0.0f, DeltaSeconds);
-	if (SwingVisualElapsed > SwingVisualDuration + GSwingStaleGraceSeconds)
-	{
-		EndSwingVisual();
-		return;
-	}
 
 	const ACharacter* Character = OwningCharacter.Get();
 	const FVector Hand = GetActorLocation();
@@ -1209,20 +1201,16 @@ void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 	// radius collapses and it lags by up to half a turn, which reads as a
 	// little back-and-forth jiggle instead of a circle.
 	// ------------------------------------------------------------------
-	const float Alpha = SwingVisualElapsed / FMath::Max(SwingVisualDuration, KINDA_SMALL_NUMBER);
-	const float SpinUp = GSwingSpinUpFraction;
-
-	// Angular speed ramps 0 -> 1 over SpinUp and then stays at 1. This is its
-	// integral, normalised so that Alpha == 1 is exactly SwingVisualTurns turns.
-	const float RawProgress = (Alpha < SpinUp)
-		? (Alpha * Alpha) / (2.0f * SpinUp)
-		: (0.5f * SpinUp + (Alpha - SpinUp));
-	const float Progress = RawProgress / (1.0f - 0.5f * SpinUp);
-	const float Speed01 = FMath::Clamp(Alpha / SpinUp, 0.0f, 1.0f);
-
-	const float Turns = FMath::Max(0.1f, SwingVisualTurns);
+	const float SpinUpDuration = FMath::Max(0.01f, SwingVisualSpinUpDuration);
+	const float Speed01 = FMath::Clamp(SwingVisualElapsed / SpinUpDuration, 0.0f, 1.0f);
+	// Integrate the angular-speed ramp so the orbit accelerates smoothly, then
+	// continues indefinitely at SwingVisualTurns revolutions per second.
+	const float IntegratedRotationTime = SwingVisualElapsed < SpinUpDuration
+		? FMath::Square(SwingVisualElapsed) / (2.0f * SpinUpDuration)
+		: SwingVisualElapsed - (0.5f * SpinUpDuration);
+	const float TurnsPerSecond = FMath::Max(0.1f, SwingVisualTurns);
 	const float DirectionSign = SwingVisualDirection < 0.0f ? -1.0f : 1.0f;
-	const float AngleRadians = 2.0f * PI * Turns * Progress * DirectionSign;
+	const float AngleRadians = 2.0f * PI * TurnsPerSecond * IntegratedRotationTime * DirectionSign;
 
 	// Orbit reference: the character's right vector flattened onto the
 	// horizontal plane, so the swing stays aligned with the character.
