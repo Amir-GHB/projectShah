@@ -141,10 +141,10 @@ bool AWeapon_Rope::PrepareForNewAim()
 		return true;
 	}
 
-	// A target is assigned at release time, before the rope physically reaches
-	// it. Preserve that in-flight/caught rope and its pull/retraction lifecycle.
-	// Only a throw with no valid target is considered an abandoned miss.
-	if (PullTarget.IsValid() || bIsPullingTarget || bIsRetracting || !bSimulatingRope)
+	// PullTarget is assigned when the throw starts, not when it actually
+	// catches. Only the active pull/retraction phases prove that a target was
+	// physically acquired. An in-flight or blocked throw can be discarded.
+	if (bIsPullingTarget || bIsRetracting || !bSimulatingRope)
 	{
 		return false;
 	}
