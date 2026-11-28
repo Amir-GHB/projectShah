@@ -65,4 +65,4 @@ The current visualization remains hook-and-rope only. No hand-attached rope visu
 
 ## Interruption behavior
 
-Releasing aim before the throw starts plays the exit montage. Releasing aim after the throw has started does not cancel it. A hit reaction, stagger, death, finisher, weapon switch or component teardown cancels the pre-release state and stops its montage. If the release notify has already deployed the rope, interruption does not destroy or reset the in-flight rope simulation.
+Releasing aim before the throw starts plays the exit montage. Releasing aim after the throw has started does not cancel it. A hit reaction, stagger, death, finisher, weapon switch or component teardown cancels the pre-release state and stops its montage. If the release notify has already deployed the rope, interruption does not destroy or reset the in-flight rope simulation. If a throw has no selected target, starting aim again resets that unattached/missed rope visual and begins a fresh preparation sequence. Throws with a selected target, active target pull, or target-rope retraction are preserved.
