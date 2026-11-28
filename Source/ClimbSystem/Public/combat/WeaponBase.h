@@ -8,6 +8,7 @@
 #include "WeaponBase.generated.h"
 
 class UStaticMeshComponent;
+class UTexture2D;
 class UNiagaraComponent;
 class ACharacter;
 
@@ -42,6 +43,10 @@ public:
 	// -----------------------------------------------------------
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Config")
 	FWeaponConfig WeaponConfig;
+
+	/** HUD icon displayed while this weapon is equipped. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|UI")
+	TObjectPtr<UTexture2D> WeaponIcon = nullptr;
 
 	/** If enabled, the weapon is detached and hidden instead of being attached to a holster socket. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Equip")
@@ -102,6 +107,7 @@ public:
 	// Getters
 	FORCEINLINE bool IsTracing() const { return bIsTracing; }
 	FORCEINLINE EWeaponType GetWeaponType() const { return WeaponConfig.WeaponType; }
+	FORCEINLINE UTexture2D* GetWeaponIcon() const { return WeaponIcon; }
 	FORCEINLINE UAnimMontage* GetComboMontage() const { return WeaponConfig.AttackComboMontage; }
 	FORCEINLINE const FWeaponConfig& GetConfig() const { return WeaponConfig; }
 	FORCEINLINE const TArray<FName>& GetValidatedTraceSockets() const { return ValidatedTraceSockets; }
