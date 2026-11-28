@@ -338,9 +338,8 @@ void UCombatComponent::HandleAttackInput()
 	{
 		if (RopeActionState != ERopeActionState::Ready || !bRopeAimInputHeld || bWeaponSwapActive
 			|| !OwningCharacter.IsValid() || !OwningCharacter->GetMesh()
-			|| CurrentCombatState == ECombatState::Dead || CurrentCombatState == ECombatState::Finishing
-			|| CurrentCombatState == ECombatState::Staggered
-			|| AnimationState.DefenseState != ECombatDefenseState::None) return;
+			|| (CurrentCombatState != ECombatState::Idle && CurrentCombatState != ECombatState::Recovering)
+			|| AnimationState.DefenseState != ECombatDefenseState::None || bGuardInputHeld) return;
 
 		AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon);
 		if (!IsValid(Rope)) return;
