@@ -152,7 +152,6 @@ void AWeapon_Rope::BeginSwingVisual()
 	if (bSwingVisualActive) return;
 	bSwingVisualActive = true;
 	SwingVisualElapsed = 0.0f;
-	SwingVisualDuration = 0.0f;
 	bSwingHookInitialized = false;
 	UpdateSwingVisual(0.0f);
 }
@@ -180,7 +179,6 @@ void AWeapon_Rope::EndSwingVisual()
 
 	bSwingVisualActive = false;
 	SwingVisualElapsed = 0.0f;
-	SwingVisualDuration = 0.0f;
 	bSwingHookInitialized = false;
 	SwingHookVelocity = FVector::ZeroVector;
 
@@ -1119,7 +1117,6 @@ void AWeapon_Rope::ResetRopeVisual()
 	bRestoreAimCameraWhenRopeLifecycleEnds = false;
 	bSwingVisualActive = false;
 	SwingVisualElapsed = 0.0f;
-	SwingVisualDuration = 0.0f;
 
 	if (AEnemyCharacter* Target = PullTarget.Get())
 	{
