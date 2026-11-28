@@ -159,6 +159,7 @@ void AWeapon_Rope::BeginSwingVisual()
 
 void AWeapon_Rope::BeginSwingVisual(float TotalDuration)
 {
+	(void)TotalDuration;
 	BeginSwingVisual();
 }
 
