@@ -1200,7 +1200,7 @@ void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 	// little back-and-forth jiggle instead of a circle.
 	// ------------------------------------------------------------------
 	const float SpinUpDuration = FMath::Max(0.01f, SwingVisualSpinUpDuration);
-	const float SpinUp = SwingVisualSpinUpFraction;
+	const float SpinUp = FMath::Clamp(SwingVisualSpinUpFraction, 0.01f, 0.99f);
 	const float Alpha = FMath::Clamp(SwingVisualElapsed / SpinUpDuration, 0.0f, 1.0f) * SpinUp;
 	const float Speed01 = FMath::Clamp(Alpha / SpinUp, 0.0f, 1.0f);
 	// Integrate the angular-speed ramp so the orbit accelerates smoothly, then
@@ -1235,12 +1235,12 @@ void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 		? Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
 	const float HeadTopZ = (IsValid(Character) ? Character->GetActorLocation().Z : Hand.Z) + CapsuleHalfHeight;
 	const float OverheadZ = FMath::Max(Hand.Z, HeadTopZ + SwingVisualOverheadClearance);
-	const float Raise = FMath::SmoothStep(0.0f, SwingVisualRaiseFraction, Alpha);
+	const float Raise = FMath::SmoothStep(0.0f, FMath::Clamp(SwingVisualRaiseFraction, 0.01f, 1.0f), Alpha);
 	const FVector OrbitCenter(Hand.X, Hand.Y, FMath::Lerp(Hand.Z, OverheadZ, Raise));
 
 	const float FullRadius = FMath::Max(10.0f, SwingVisualRadius);
 	const float Radius = FMath::Lerp(
-		FullRadius * SwingVisualStartRadiusFraction, FullRadius,
+		FullRadius * FMath::Clamp(SwingVisualStartRadiusFraction, 0.05f, 1.0f), FullRadius,
 		FMath::SmoothStep(0.0f, SpinUp, Alpha));
 
 	const FVector HookPosition = OrbitCenter + Radial * Radius
@@ -1261,7 +1261,7 @@ void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 	// ------------------------------------------------------------------
 	const int32 SegmentCount = FMath::Clamp(
 		SwingVisualSegmentCount, 1, FMath::Min(6, RopeSegments.Num()));
-	const float TrailLength = Radius * SwingVisualTrailFraction * Speed01;
+	const float TrailLength = Radius * FMath::Clamp(SwingVisualTrailFraction, 0.0f, 1.0f) * Speed01;
 	const float Droop = FMath::Max(0.0f, SwingRopeSag) * (1.0f - 0.85f * Speed01);
 
 	TArray<FVector, TInlineAllocator<8>> WorldPoints;
