@@ -29,7 +29,7 @@ void UDamageHandlerComponent::BeginPlay()
 
 void UDamageHandlerComponent::CreateDiagnosticHealthBar()
 {
-	if (!bShowDiagnosticHealthBar || !IsValid(GetOwner())
+	if (!bShowDiagnosticHealthBar || !IsValid(GetOwner()) || GetOwner()->IsPlayerControlled()
 		|| !IsValid(GetOwner()->GetRootComponent()) || !DiagnosticHealthBarWidgetClass)
 	{
 		return;
