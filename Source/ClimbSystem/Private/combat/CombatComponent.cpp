@@ -488,6 +488,11 @@ bool UCombatComponent::BeginRopeAim()
 		return false;
 	}
 
+	if (CurrentCombatState == ECombatState::Recovering)
+	{
+		StopActiveAttack(true, true, 0.08f);
+	}
+
 	AWeapon_Rope* Rope = Cast<AWeapon_Rope>(CurrentWeapon);
 	UAnimInstance* Anim = OwningCharacter->GetMesh()->GetAnimInstance();
 	if (!IsValid(Rope) || !Anim || Rope->IsRopeLifecycleActive()) return false;
