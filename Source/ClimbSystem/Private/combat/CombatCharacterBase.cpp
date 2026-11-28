@@ -151,7 +151,7 @@ void ACombatCharacterBase::ConfigureHorseInput(AHorseCharacter* Horse) const
 {
 	if (!IsValid(Horse)) return;
 	Horse->SetRiderInputActions(MoveAction, LookAction, SprintAction, MountAction,
-		AttackAction, NextWeaponAction, GuardAction, ParryAction, TargetLockAction, HideOnHorseAction);
+		AttackAction, AimAction, NextWeaponAction, GuardAction, ParryAction, TargetLockAction, HideOnHorseAction);
 }
 
 void ACombatCharacterBase::SetPendingThrowable(AThrowableTreeActor* Throwable)
@@ -228,6 +228,12 @@ void ACombatCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 			EnhancedInput->BindAction(AttackAction, ETriggerEvent::Completed, this, &ACombatCharacterBase::OnAttackReleased);
 			EnhancedInput->BindAction(AttackAction, ETriggerEvent::Canceled, this, &ACombatCharacterBase::OnAttackCanceled);
 		}
+		if (AimAction)
+		{
+			EnhancedInput->BindAction(AimAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnAimStarted);
+			EnhancedInput->BindAction(AimAction, ETriggerEvent::Completed, this, &ACombatCharacterBase::OnAimEnded);
+			EnhancedInput->BindAction(AimAction, ETriggerEvent::Canceled, this, &ACombatCharacterBase::OnAimEnded);
+		}
 		if (GuardAction)
 		{
 			EnhancedInput->BindAction(GuardAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnGuardStarted);
@@ -294,63 +300,29 @@ void ACombatCharacterBase::OnJumpEnded(const FInputActionValue& Value)
 
 void ACombatCharacterBase::OnAttackTriggered(const FInputActionValue& Value)
 {
-	if (!CombatComponent)
-	{
-		return;
-	}
-
-	if (CombatComponent->CurrentWeaponType == EWeaponType::Rope
-		&& (CombatComponent->CurrentCombatState == ECombatState::Idle
-			|| CombatComponent->CurrentCombatState == ECombatState::Recovering)
-		&& CombatComponent->GetAnimationState().DefenseState == ECombatDefenseState::None)
-	{
-		bRopeAimInputHeld = true;
-		BeginAimCameraMode();
-		return;
-	}
-
-	CombatComponent->HandleAttackInput();
+	if (CombatComponent) CombatComponent->HandleAttackInput();
 }
-
 
 void ACombatCharacterBase::OnAttackReleased(const FInputActionValue& Value)
 {
-	if (bRopeAimInputHeld)
-	{
-		bRopeAimInputHeld = false;
-		if (CombatComponent)
-		{
-			CombatComponent->HandleAttackInput();
-			if (CombatComponent->CurrentCombatState != ECombatState::Attacking
-				&& CombatComponent->CurrentCombatState != ECombatState::ComboWindow)
-			{
-				EndAimCameraMode();
-			}
-		}
-		else
-		{
-			EndAimCameraMode();
-		}
-		return;
-	}
-
-	if (CombatComponent)
-	{
-		CombatComponent->HandleAttackReleased();
-	}
+	if (CombatComponent) CombatComponent->HandleAttackReleased();
 }
 
 void ACombatCharacterBase::OnAttackCanceled(const FInputActionValue& Value)
 {
-	if (bRopeAimInputHeld)
-	{
-		bRopeAimInputHeld = false;
-		EndAimCameraMode();
-	}
-	if (CombatComponent)
-	{
-		CombatComponent->CancelAttackInput();
-	}
+	if (CombatComponent) CombatComponent->CancelAttackInput();
+}
+
+void ACombatCharacterBase::OnAimStarted(const FInputActionValue& Value)
+{
+	if (!CombatComponent || CombatComponent->CurrentWeaponType != EWeaponType::Rope) return;
+	BeginAimCameraMode();
+	if (!CombatComponent->BeginRopeAim()) EndAimCameraMode();
+}
+
+void ACombatCharacterBase::OnAimEnded(const FInputActionValue& Value)
+{
+	if (CombatComponent) CombatComponent->EndRopeAim();
 }
 
 void ACombatCharacterBase::OnGuardStarted(const FInputActionValue& Value)
