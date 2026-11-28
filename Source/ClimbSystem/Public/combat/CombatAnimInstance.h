@@ -51,6 +51,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Riding|Animation")
 	EHorseHideSide HorseHideSide = EHorseHideSide::None;
 
+	UPROPERTY(BlueprintReadOnly, Category = "Combat Animation|Rope")
+	ERopeActionState RopeActionState = ERopeActionState::None;
+
 	UFUNCTION(BlueprintPure, Category = "Combat Animation")
 	UCombatComponent* GetCombatComponent() const;
 
