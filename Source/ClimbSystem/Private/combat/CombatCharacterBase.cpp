@@ -187,7 +187,6 @@ void ACombatCharacterBase::HideAimCrosshair()
 
 void ACombatCharacterBase::EndAimCameraMode()
 {
-	bRopeAimInputHeld = false;
 	if (!bAimCameraModeActive && !AimCrosshairWidget)
 	{
 		return;
