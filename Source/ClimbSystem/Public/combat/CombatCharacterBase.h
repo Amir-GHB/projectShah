@@ -31,7 +31,6 @@ class CLIMBSYSTEM_API ACombatCharacterBase : public ACharacter
 public:
 	ACombatCharacterBase();
 	virtual void Tick(float DeltaSeconds) override;
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UCombatComponent> CombatComponent;
