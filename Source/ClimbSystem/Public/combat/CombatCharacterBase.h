@@ -16,6 +16,7 @@ class UInputAction;
 class USpringArmComponent;
 class UCameraComponent;
 class UUserWidget;
+class UCombatPlayerHUDWidget;
 class UMotionWarpingComponent;
 class URidingComponent;
 class AHorseCharacter;
@@ -30,6 +31,7 @@ class CLIMBSYSTEM_API ACombatCharacterBase : public ACharacter
 public:
 	ACombatCharacterBase();
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UCombatComponent> CombatComponent;
@@ -98,7 +100,19 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void PossessedBy(AController* NewController) override;
+	virtual void OnRep_Controller() override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
+	/** Optional screen-space HUD widget for the local player. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI|HUD")
+	TSubclassOf<UCombatPlayerHUDWidget> PlayerHUDWidgetClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCombatPlayerHUDWidget> PlayerHUDWidget = nullptr;
+
+	void InitializePlayerHUD();
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
