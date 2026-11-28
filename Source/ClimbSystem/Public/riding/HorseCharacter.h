@@ -86,6 +86,9 @@ public:
 	TObjectPtr<UInputAction> AttackAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Horse|Input")
+	TObjectPtr<UInputAction> AimAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Horse|Input")
 	TObjectPtr<UInputAction> NextWeaponAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Horse|Input")
@@ -128,7 +131,7 @@ public:
 	void SetSprinting(bool bEnable);
 
 	void SetRiderInputActions(UInputAction* Move, UInputAction* Look, UInputAction* Sprint,
-		UInputAction* Dismount, UInputAction* Attack, UInputAction* NextWeapon,
+		UInputAction* Dismount, UInputAction* Attack, UInputAction* Aim, UInputAction* NextWeapon,
 		UInputAction* Guard, UInputAction* Parry, UInputAction* TargetLock, UInputAction* Hide);
 
 	UFUNCTION(BlueprintPure, Category = "Horse|Movement")
@@ -154,6 +157,7 @@ protected:
 
 private:
 	TWeakObjectPtr<UCombatComponent> RiderCombatComponent;
-	bool bMountedRopeAimInputHeld = false;
 	void OnAttackCanceled(const FInputActionValue& Value);
+	void OnAimStarted(const FInputActionValue& Value);
+	void OnAimEnded(const FInputActionValue& Value);
 };
