@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "CombatTypes.h"
 #include "CombatPlayerHUDWidget.generated.h"
 
 class ACombatCharacterBase;
