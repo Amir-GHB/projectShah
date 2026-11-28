@@ -36,6 +36,8 @@ public:
 	void EndSwingVisual();
 	void CancelSwingBeforeRelease();
 	bool IsRopeLifecycleActive() const { return bSimulatingRope || bIsExtending || bIsPullingTarget || bIsRetracting; }
+	/** Resets a previous missed/unattached throw so a new aim attempt can start. */
+	bool PrepareForNewAim();
 	void ReleaseRope(const UAnimSequenceBase* SourceAnimation);
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Animation")
