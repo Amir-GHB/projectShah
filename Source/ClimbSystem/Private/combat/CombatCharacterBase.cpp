@@ -13,6 +13,8 @@
 #include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "Blueprint/UserWidget.h"
+#include "combat/CombatPlayerHUDWidget.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "EnhancedInputComponent.h"
@@ -80,6 +82,49 @@ void ACombatCharacterBase::BeginPlay()
 			}
 		}
 	}
+
+	InitializePlayerHUD();
+}
+
+void ACombatCharacterBase::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	InitializePlayerHUD();
+}
+
+void ACombatCharacterBase::OnRep_Controller()
+{
+	Super::OnRep_Controller();
+	InitializePlayerHUD();
+}
+
+void ACombatCharacterBase::InitializePlayerHUD()
+{
+	if (!IsLocallyControlled() || !PlayerHUDWidgetClass) return;
+
+	APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	if (!IsValid(PlayerController)) return;
+
+	if (!IsValid(PlayerHUDWidget))
+	{
+		PlayerHUDWidget = CreateWidget<UCombatPlayerHUDWidget>(PlayerController, PlayerHUDWidgetClass);
+	}
+
+	if (IsValid(PlayerHUDWidget))
+	{
+		PlayerHUDWidget->BindToPlayer(this);
+		if (!PlayerHUDWidget->IsInViewport()) PlayerHUDWidget->AddToPlayerScreen(10);
+	}
+}
+
+void ACombatCharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (IsValid(PlayerHUDWidget))
+	{
+		PlayerHUDWidget->RemoveFromParent();
+		PlayerHUDWidget = nullptr;
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void ACombatCharacterBase::Tick(float DeltaSeconds)
