@@ -34,7 +34,7 @@ The shared `UCombatAnimInstance` exposes `RopeActionState`:
 - `Throwing`: throw montage is playing.
 - `Exiting`: exit montage is playing.
 
-Create a looping state in the AnimBP for the ready/swing pose. Transition into it when `RopeActionState == Ready`, and return to locomotion when the state becomes `Exiting` or `None`. Enter, exit and throw animations are played as montages over the state machine, so they should not also be embedded in the ready loop.
+Create a looping state in the AnimBP for the ready/swing pose. Transition into it when `RopeActionState == Ready`, and return to locomotion whenever `RopeActionState != Ready` (including `Throwing`, `Exiting` and `None`). Enter, exit and throw animations are played as montages over the state machine, so they should not also be embedded in the ready loop.
 
 ## Throw release notify
 
