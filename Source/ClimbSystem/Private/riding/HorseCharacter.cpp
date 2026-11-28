@@ -254,8 +254,7 @@ void AHorseCharacter::OnAimStarted(const FInputActionValue& Value)
 	UCombatComponent* Combat = RiderCombatComponent.Get();
 	ACombatCharacterBase* Rider = Cast<ACombatCharacterBase>(CurrentRider.Get());
 	if (!Combat || !Rider || Combat->CurrentWeaponType != EWeaponType::Rope) return;
-	Rider->BeginAimCameraMode();
-	if (!Combat->BeginRopeAim()) Rider->EndAimCameraMode();
+	if (Combat->BeginRopeAim()) Rider->BeginAimCameraMode();
 }
 
 void AHorseCharacter::OnAimEnded(const FInputActionValue& Value)
