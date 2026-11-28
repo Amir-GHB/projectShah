@@ -52,6 +52,9 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat|State")
 	EWeaponType CurrentWeaponType = EWeaponType::Unarmed;
 
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Combat|Rope")
+	ERopeActionState RopeActionState = ERopeActionState::None;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Weapons")
 	bool bQueueWeaponSwitchDuringAttack = true;
 
@@ -69,6 +72,20 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Combat|Attack")
 	void HandleAttackInput();
+
+	/** Starts the rope's hold-to-prepare aiming sequence. */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Rope")
+	bool BeginRopeAim();
+
+	/** Cancels rope preparation when aim is released before throwing. */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Rope")
+	void EndRopeAim();
+
+	/** Immediately clears rope preparation when another gameplay action interrupts it. */
+	void CancelRopeAction(bool bStopMontage = true);
+
+	UFUNCTION(BlueprintPure, Category = "Combat|Rope")
+	ERopeActionState GetRopeActionState() const { return RopeActionState; }
 
 	/** Selects a configured light/heavy attack profile for enemy AI before starting the combo. */
 	void HandleAICombatAttack(bool bHeavyAttack);
@@ -302,6 +319,18 @@ protected:
 	bool bForceNonCombatAnimation = false;
 	TWeakObjectPtr<AWeaponBase> WeaponBeingUnequipped;
 	TWeakObjectPtr<AWeaponBase> WeaponBeingEquipped;
+
+	bool bRopeAimInputHeld = false;
+	uint64 RopeActionToken = 0;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimMontage> ActiveRopeActionMontage = nullptr;
+
+	void BeginRopeReadyState();
+	void BeginRopeExit();
+	void FinishRopeExit();
+	void OnRopeEnterMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint64 Token);
+	void OnRopeExitMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint64 Token);
+	void OnRopeThrowMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint64 Token);
 
 	void OnMontageInstanceEnded(UAnimMontage* Montage, bool bInterrupted, uint64 AttackToken);
 	void OnMontageInstanceBlendingOut(UAnimMontage* Montage, bool bInterrupted, uint64 AttackToken);
