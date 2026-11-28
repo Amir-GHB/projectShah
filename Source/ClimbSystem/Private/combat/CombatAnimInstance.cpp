@@ -45,6 +45,7 @@ void UCombatAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 
 	if (UCombatComponent* Combat = CachedCombatComponent.Get())
 	{
+		RopeActionState = Combat->GetRopeActionState();
 		const FCombatAnimationState PreviousState = CombatAnimationState;
 		const FCombatAnimationState NewState = Combat->GetAnimationState();
 		CombatAnimationState = NewState;
@@ -57,6 +58,7 @@ void UCombatAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	}
 	else
 	{
+		RopeActionState = ERopeActionState::None;
 		CombatAnimationState = FCombatAnimationState();
 	}
 
