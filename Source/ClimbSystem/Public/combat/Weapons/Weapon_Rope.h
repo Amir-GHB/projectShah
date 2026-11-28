@@ -57,7 +57,7 @@ public:
 	TObjectPtr<UAnimMontage> MountedThrowMontage = nullptr;
 
 	/** Legacy combined swing/throw montage retained for existing Blueprint assets. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Animation", meta = (DeprecatedProperty, DeprecationMessage = "Use EnterAimMontage, ExitAimMontage and ThrowMontage."))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Animation")
 	TObjectPtr<UAnimMontage> CharacterSwingMontage = nullptr;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Visual")
