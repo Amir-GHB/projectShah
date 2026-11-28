@@ -1170,6 +1170,8 @@ void AWeapon_Rope::ResetRopeVisual()
 namespace
 {
 	// Swing-visual shaping constants. Tunable motion parameters live on the weapon Blueprint.
+	// Preserve the original normalized acceleration window for the radius and overhead lift shaping.
+	constexpr float GSwingSpinUpFraction = 0.35f;
 	// The orbit starts at this fraction of SwingVisualRadius and grows to full
 	// radius during the spin-up (centrifugal pay-out).
 	constexpr float GSwingStartRadiusFraction = 0.30f;
@@ -1202,9 +1204,9 @@ void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
 	// little back-and-forth jiggle instead of a circle.
 	// ------------------------------------------------------------------
 	const float SpinUpDuration = FMath::Max(0.01f, SwingVisualSpinUpDuration);
-	const float Speed01 = FMath::Clamp(SwingVisualElapsed / SpinUpDuration, 0.0f, 1.0f);
-	const float Alpha = Speed01;
-	const float SpinUp = 1.0f;
+	const float SpinUp = GSwingSpinUpFraction;
+	const float Alpha = FMath::Clamp(SwingVisualElapsed / SpinUpDuration, 0.0f, 1.0f) * SpinUp;
+	const float Speed01 = FMath::Clamp(Alpha / SpinUp, 0.0f, 1.0f);
 	// Integrate the angular-speed ramp so the orbit accelerates smoothly, then
 	// continues indefinitely at SwingVisualTurns revolutions per second.
 	const float IntegratedRotationTime = SwingVisualElapsed < SpinUpDuration
