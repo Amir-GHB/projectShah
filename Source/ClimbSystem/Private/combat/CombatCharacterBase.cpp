@@ -316,8 +316,7 @@ void ACombatCharacterBase::OnAttackCanceled(const FInputActionValue& Value)
 void ACombatCharacterBase::OnAimStarted(const FInputActionValue& Value)
 {
 	if (!CombatComponent || CombatComponent->CurrentWeaponType != EWeaponType::Rope) return;
-	BeginAimCameraMode();
-	if (!CombatComponent->BeginRopeAim()) EndAimCameraMode();
+	if (CombatComponent->BeginRopeAim()) BeginAimCameraMode();
 }
 
 void ACombatCharacterBase::OnAimEnded(const FInputActionValue& Value)
