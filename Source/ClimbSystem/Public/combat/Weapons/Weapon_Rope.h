@@ -67,7 +67,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Visual")
 	TObjectPtr<UStaticMesh> HookMesh = nullptr;
 
-	/** Number of rope sections shown during the overhead swing notify. */
+	/** Number of rope sections shown during the ready/overhead swing. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "1", ClampMax = "6"))
 	int32 SwingVisualSegmentCount = 3;
 
@@ -83,6 +83,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "0.01", ClampMax = "3.0"))
 	float SwingVisualSpinUpDuration = 0.35f;
 
+	/** Normalized ramp window used by the existing orbit-radius and overhead-lift shaping. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "0.05", ClampMax = "0.95"))
+	float SwingVisualSpinUpFraction = 0.35f;
+
+	/** Starting orbit radius as a fraction of SwingVisualRadius. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "0.05", ClampMax = "1.0"))
+	float SwingVisualStartRadiusFraction = 0.30f;
+
+	/** Normalized swing ramp fraction used to lift the orbit above the character. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "0.01", ClampMax = "1.0"))
+	float SwingVisualRaiseFraction = 0.25f;
+
+	/** Extra clearance above the capsule top for the overhead orbit plane, in centimeters. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "0.0", ClampMax = "200.0"))
+	float SwingVisualOverheadClearance = 25.0f;
+
+	/** Maximum backward bow of the rope as a fraction of the orbit radius. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float SwingVisualTrailFraction = 0.35f;
+
 	/** Set to -1 for the opposite rotation direction. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "-1.0", ClampMax = "1.0"))
 	float SwingVisualDirection = 1.0f;
@@ -96,19 +116,19 @@ public:
 	float SwingRopeSag = 24.0f;
 
 	/** Simulated hook mass. Higher values increase lag behind the rotating rope. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (ClampMin = "0.1", ClampMax = "50.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (DeprecatedProperty, DeprecationMessage = "The current analytic swing visual does not use this legacy physics setting."), meta = (ClampMin = "0.1", ClampMax = "50.0"))
 	float SwingHookMass = 8.0f;
 
 	/** Spring strength pulling the heavy hook toward its moving orbit target. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (ClampMin = "1.0", ClampMax = "1000.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (DeprecatedProperty, DeprecationMessage = "The current analytic swing visual does not use this legacy physics setting."), meta = (ClampMin = "1.0", ClampMax = "1000.0"))
 	float SwingHookSpringStrength = 180.0f;
 
 	/** Velocity damping for the hook's inertial motion. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (ClampMin = "0.0", ClampMax = "100.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (DeprecatedProperty, DeprecationMessage = "The current analytic swing visual does not use this legacy physics setting."), meta = (ClampMin = "0.0", ClampMax = "100.0"))
 	float SwingHookDamping = 18.0f;
 
 	/** Gravity contribution applied to the hook during the overhead swing. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (ClampMin = "0.0", ClampMax = "2.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (DeprecatedProperty, DeprecationMessage = "The current analytic swing visual does not use this legacy physics setting."), meta = (ClampMin = "0.0", ClampMax = "2.0"))
 	float SwingHookGravityScale = 0.2f;
 
 	/** World-independent scale applied to the hook mesh component. */
