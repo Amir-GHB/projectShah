@@ -47,14 +47,19 @@ Do not place `Rope Swing Visual` notify states in the new ready loop or throw mo
 These properties are exposed on the rope weapon Blueprint:
 
 - `SwingVisualTurns`: revolutions per second at full speed. This is the primary speed-matching control.
-- `SwingVisualSpinUpDuration`: seconds to reach full speed.
+- `SwingVisualSpinUpDuration`: seconds to reach full angular speed.
+- `SwingVisualSpinUpFraction`: preserves and tunes the original normalized acceleration window used by the radius/lift shaping.
 - `SwingVisualDirection`: set to `1` or `-1` to reverse rotation.
 - `SwingVisualRadius`: horizontal orbit radius.
+- `SwingVisualStartRadiusFraction`: initial radius as a fraction of the full orbit radius.
+- `SwingVisualRaiseFraction`: how quickly the orbit is lifted above the character.
+- `SwingVisualOverheadClearance`: extra height above the capsule top, in centimeters.
+- `SwingVisualTrailFraction`: maximum backward bow of the rope as a fraction of orbit radius.
 - `SwingHookVerticalDrop`: vertical offset of the hook below the orbit plane.
 - `SwingRopeSag`: amount of downward bow in the rope.
 - `SwingVisualSegmentCount`: number of visible rope sections during the overhead swing.
 
-Tune `SwingVisualTurns` against the cadence of the AnimBP's looping swing. The procedural visual still computes the orbit analytically and retains the existing overhead lift, radius expansion, rope trailing, sag reduction, spline rendering and hook alignment.
+Tune `SwingVisualTurns` against the cadence of the AnimBP's looping swing. The procedural visual still computes the orbit analytically and retains the existing overhead lift, radius expansion, rope trailing, sag reduction, spline rendering and hook alignment. The former `SwingHookMass`, `SwingHookSpringStrength`, `SwingHookDamping` and `SwingHookGravityScale` properties are legacy serialized settings and are deprecated because this analytic visual does not use a spring/physics hook simulation.
 
 The current visualization remains hook-and-rope only. No hand-attached rope visualization has been added.
 
