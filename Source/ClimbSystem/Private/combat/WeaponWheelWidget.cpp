@@ -4,6 +4,7 @@
 #include "combat/CombatComponent.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "GameFramework/PlayerController.h"
 
 void UWeaponWheelWidget::NativeConstruct()
 {
@@ -21,11 +22,24 @@ void UWeaponWheelWidget::ShowWheel()
 {
     ArrangeItems();
     SetVisibility(ESlateVisibility::Visible);
+    if (APlayerController* PC = GetOwningPlayer())
+    {
+        PC->bShowMouseCursor = true;
+        FInputModeGameAndUI InputMode;
+        InputMode.SetWidgetToFocus(TakeWidget());
+        InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        PC->SetInputMode(InputMode);
+    }
 }
 
 void UWeaponWheelWidget::HideWheel()
 {
     SetVisibility(ESlateVisibility::Collapsed);
+    if (APlayerController* PC = GetOwningPlayer())
+    {
+        PC->bShowMouseCursor = false;
+        PC->SetInputMode(FInputModeGameOnly());
+    }
 }
 
 void UWeaponWheelWidget::ArrangeItems()
