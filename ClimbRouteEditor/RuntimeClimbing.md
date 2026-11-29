@@ -97,3 +97,10 @@ The component does not bind project-specific input actions itself. Keeping input
 - Movement is not yet swept against collision while following a route.
 - Downward catch movement has a procedural trajectory and animation direction/state, but is not yet synchronized to a production animation montage or root motion.
 - There is no automatic route connection, reachability validation, or automatic route discovery based on nearby nodes.
+
+
+## Alternating-hand animation parameter (Smooth and Mantle)
+
+The runtime animation snapshot now includes `HandSide` (`EClimbHandSide: Right/Left`) alongside `MovementType` and `Direction`. In the AnimBP, combine MovementType and HandSide to select the corresponding variant for Smooth and Mantle movements. Alternation is animation-selection metadata only: it does not change route selection, input, target node, movement timing, or actor motion.
+
+The sequence resets to Right when climbing is initiated. Each subsequent Smooth or Mantle animation step consumes the current side and flips the next side, giving Right, Left, Right, Left. Other movement types (Jump, Exit, Enter, Leave) do not consume the alternation sequence. The AnimBP can ignore HandSide for those types. This does not automatically create animation assets or state-machine transitions.
