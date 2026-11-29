@@ -78,6 +78,7 @@ bool UClimbRuntimeComponent::StartClimbing()
         return false;
     }
 
+    NextAlternatingHand = EClimbHandSide::Right;
     CurrentRoute = Route;
     CurrentNodeId = NodeId;
     TargetRoute.Reset();
@@ -628,6 +629,19 @@ void UClimbRuntimeComponent::SetAnimationState(
     const FVector& WorldRightAxis)
 {
     AnimationState.MovementType = MovementType;
+    // Alternation is animation-only and applies to the Smooth and Mantle
+    // families. Other traversal types retain the current hand selection.
+    if (MovementType == EClimbMovementType::Smooth
+        || MovementType == EClimbMovementType::Mantle)
+    {
+        AnimationState.HandSide = NextAlternatingHand;
+        NextAlternatingHand = NextAlternatingHand == EClimbHandSide::Right
+            ? EClimbHandSide::Left : EClimbHandSide::Right;
+    }
+    else
+    {
+        AnimationState.HandSide = NextAlternatingHand;
+    }
     AnimationWorldRightAxis = WorldRightAxis.GetSafeNormal();
     if (AnimationWorldRightAxis.IsNearlyZero())
     {
