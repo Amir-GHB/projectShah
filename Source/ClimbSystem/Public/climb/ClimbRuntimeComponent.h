@@ -37,6 +37,14 @@ enum class EClimbMovementType : uint8
     Leave
 };
 
+/** Animation hand used for alternating movement variants. */
+UENUM(BlueprintType)
+enum class EClimbHandSide : uint8
+{
+    Right,
+    Left
+};
+
 /**
  * Single animation-facing snapshot.
  * Direction is a normalized projection of world displacement onto the
@@ -49,6 +57,9 @@ struct FClimbAnimationState
 
     UPROPERTY(BlueprintReadOnly, Category="Climbing|Animation")
     EClimbMovementType MovementType = EClimbMovementType::None;
+
+    UPROPERTY(BlueprintReadOnly, Category="Climbing|Animation")
+    EClimbHandSide HandSide = EClimbHandSide::Right;
 
     UPROPERTY(BlueprintReadOnly, Category="Climbing|Animation")
     FVector2D Direction = FVector2D::ZeroVector;
@@ -184,6 +195,7 @@ private:
     void SetAnimationState(EClimbMovementType MovementType,
         const FVector& WorldDisplacement, const FVector& WorldRightAxis);
     void ClearAnimationState();
+    EClimbHandSide NextAlternatingHand = EClimbHandSide::Right;
 
     TArray<TWeakObjectPtr<AClimbRouteActor>> AvailableRoutes;
     TWeakObjectPtr<AClimbRouteActor> CurrentRoute;
