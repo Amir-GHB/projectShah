@@ -28,10 +28,6 @@ enum class EWeaponType : uint8
 	Rope           UMETA(DisplayName = "Rope Weapon")
 };
 
-/**
- * Explicit combat state machine tracking character combat lifecycle.
- */
-UENUM(BlueprintType)
 /** Lifecycle of the player's hold-to-prepare rope action. */
 UENUM(BlueprintType)
 enum class ERopeActionState : uint8
@@ -43,6 +39,10 @@ enum class ERopeActionState : uint8
 	Exiting UMETA(DisplayName = "Exiting Aim")
 };
 
+/**
+ * Explicit combat state machine tracking character combat lifecycle.
+ */
+UENUM(BlueprintType)
 enum class ECombatState : uint8
 {
 	Idle           UMETA(DisplayName = "Idle"),

@@ -1,6 +1,8 @@
 // Copyright Epic Games / Modular Combat System. All Rights Reserved.
 
 #include "combat/DamageHandlerComponent.h"
+
+#include "combat/CombatCharacterBase.h"
 #include "combat/CombatComponent.h"
 #include "combat/EnemyCharacter.h"
 #include "GameFramework/Actor.h"
@@ -30,7 +32,7 @@ void UDamageHandlerComponent::BeginPlay()
 
 void UDamageHandlerComponent::CreateDiagnosticHealthBar()
 {
-	if (!bShowDiagnosticHealthBar || !IsValid(GetOwner()) || GetOwner()->IsPlayerControlled()
+	if (!bShowDiagnosticHealthBar || !IsValid(GetOwner()) || Cast<ACombatCharacterBase>(GetOwner())
 		|| !IsValid(GetOwner()->GetRootComponent()) || !DiagnosticHealthBarWidgetClass)
 	{
 		return;

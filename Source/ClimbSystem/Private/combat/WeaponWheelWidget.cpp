@@ -46,7 +46,7 @@ void UWeaponWheelWidget::ArrangeItems()
 {
     if (!WheelCanvas) return;
     TArray<UWeaponWheelItemWidget*> Items;
-    for (UWidget* Child : WheelCanvas->GetChildren())
+    for (UWidget* Child : WheelCanvas->GetAllChildren())
     {
         if (UWeaponWheelItemWidget* Item = Cast<UWeaponWheelItemWidget>(Child))
         {
@@ -61,12 +61,12 @@ void UWeaponWheelWidget::ArrangeItems()
         ? AngleSpacingDegrees : 360.0f / static_cast<float>(Count);
     for (int32 i = 0; i < Count; ++i)
     {
-        if (UCanvasPanelSlot* Slot = Cast<UCanvasPanelSlot>(Items[i]->Slot))
+        if (UCanvasPanelSlot* ItemSlot = Cast<UCanvasPanelSlot>(Items[i]->Slot))
         {
             const float Angle = FMath::DegreesToRadians(StartingAngleDegrees + Increment * i);
-            Slot->SetAnchors(FAnchors(0.5f, 0.5f));
-            Slot->SetAlignment(FVector2D(0.5f, 0.5f));
-            Slot->SetPosition(FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius);
+            ItemSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+            ItemSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+            ItemSlot->SetPosition(FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius);
             if (bRotateItemsTangentially)
             {
                 Items[i]->SetRenderTransformAngle(StartingAngleDegrees + Increment * i + 90.0f);
