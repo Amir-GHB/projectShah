@@ -1,0 +1,75 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+#include "combat/WeaponWheelWidget.h"
+#include "combat/WeaponWheelItemWidget.h"
+#include "combat/CombatComponent.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+
+void UWeaponWheelWidget::NativeConstruct()
+{
+    Super::NativeConstruct();
+    ArrangeItems();
+}
+
+void UWeaponWheelWidget::BindCombatComponent(UCombatComponent* Component)
+{
+    BoundCombatComponent = Component;
+    ArrangeItems();
+}
+
+void UWeaponWheelWidget::ShowWheel()
+{
+    ArrangeItems();
+    SetVisibility(ESlateVisibility::Visible);
+}
+
+void UWeaponWheelWidget::HideWheel()
+{
+    SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void UWeaponWheelWidget::ArrangeItems()
+{
+    if (!WheelCanvas) return;
+    TArray<UWeaponWheelItemWidget*> Items;
+    for (UWidget* Child : WheelCanvas->GetChildren())
+    {
+        if (UWeaponWheelItemWidget* Item = Cast<UWeaponWheelItemWidget>(Child))
+        {
+            Item->OnSelected.RemoveDynamic(this, &UWeaponWheelWidget::HandleItemSelected);
+            Item->OnSelected.AddDynamic(this, &UWeaponWheelWidget::HandleItemSelected);
+            Items.Add(Item);
+        }
+    }
+    const int32 Count = Items.Num();
+    if (Count == 0) return;
+    const float Increment = AngleSpacingDegrees > 0.0f
+        ? AngleSpacingDegrees : 360.0f / static_cast<float>(Count);
+    for (int32 i = 0; i < Count; ++i)
+    {
+        if (UCanvasPanelSlot* Slot = Cast<UCanvasPanelSlot>(Items[i]->Slot))
+        {
+            const float Angle = FMath::DegreesToRadians(StartingAngleDegrees + Increment * i);
+            Slot->SetAnchors(FAnchors(0.5f, 0.5f));
+            Slot->SetAlignment(FVector2D(0.5f, 0.5f));
+            Slot->SetPosition(FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius);
+            if (bRotateItemsTangentially)
+            {
+                Items[i]->SetRenderTransformAngle(StartingAngleDegrees + Increment * i + 90.0f);
+            }
+            else
+            {
+                Items[i]->SetRenderTransformAngle(0.0f);
+            }
+        }
+    }
+}
+
+void UWeaponWheelWidget::HandleItemSelected(EWeaponType WeaponType)
+{
+    if (BoundCombatComponent.IsValid())
+    {
+        BoundCombatComponent->EquipWeapon(WeaponType);
+    }
+    HideWheel();
+}
