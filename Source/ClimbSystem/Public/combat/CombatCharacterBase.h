@@ -17,6 +17,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class UUserWidget;
 class UCombatPlayerHUDWidget;
+class UWeaponWheelWidget;
 class UMotionWarpingComponent;
 class URidingComponent;
 class AHorseCharacter;
@@ -108,6 +109,15 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI|HUD")
 	TSubclassOf<UCombatPlayerHUDWidget> PlayerHUDWidgetClass;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Combat|UI")
+	TSubclassOf<UWeaponWheelWidget> WeaponWheelWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Combat|UI")
+	TObjectPtr<UInputAction> WeaponWheelAction = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWeaponWheelWidget> WeaponWheelWidget = nullptr;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UCombatPlayerHUDWidget> PlayerHUDWidget = nullptr;
 
@@ -173,6 +183,8 @@ protected:
 	void OnGuardEnded(const FInputActionValue& Value);
 	void OnParryTriggered(const FInputActionValue& Value);
 	void OnNextWeaponTriggered(const FInputActionValue& Value);
+	void OnWeaponWheelStarted(const FInputActionValue& Value);
+	void OnWeaponWheelEnded(const FInputActionValue& Value);
 	void OnTargetLockTriggered(const FInputActionValue& Value);
 	void OnThrowNearbyActorTriggered(const FInputActionValue& Value);
 	void OnMountTriggered(const FInputActionValue& Value);
