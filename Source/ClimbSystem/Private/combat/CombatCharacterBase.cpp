@@ -14,6 +14,7 @@
 #include "Camera/CameraComponent.h"
 #include "Blueprint/UserWidget.h"
 #include "combat/CombatPlayerHUDWidget.h"
+#include "combat/WeaponWheelWidget.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -119,6 +120,11 @@ void ACombatCharacterBase::InitializePlayerHUD()
 
 void ACombatCharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (IsValid(WeaponWheelWidget))
+	{
+		WeaponWheelWidget->RemoveFromParent();
+		WeaponWheelWidget = nullptr;
+	}
 	if (IsValid(PlayerHUDWidget))
 	{
 		PlayerHUDWidget->RemoveFromParent();
@@ -292,6 +298,12 @@ void ACombatCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 		{
 			EnhancedInput->BindAction(NextWeaponAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnNextWeaponTriggered);
 		}
+		if (WeaponWheelAction)
+		{
+			EnhancedInput->BindAction(WeaponWheelAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnWeaponWheelStarted);
+			EnhancedInput->BindAction(WeaponWheelAction, ETriggerEvent::Completed, this, &ACombatCharacterBase::OnWeaponWheelEnded);
+			EnhancedInput->BindAction(WeaponWheelAction, ETriggerEvent::Canceled, this, &ACombatCharacterBase::OnWeaponWheelEnded);
+		}
 		if (TargetLockAction)
 		{
 			EnhancedInput->BindAction(TargetLockAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnTargetLockTriggered);
@@ -398,6 +410,28 @@ void ACombatCharacterBase::OnNextWeaponTriggered(const FInputActionValue& Value)
 	{
 		CombatComponent->SwitchToNextWeapon();
 	}
+}
+
+void ACombatCharacterBase::OnWeaponWheelStarted(const FInputActionValue& Value)
+{
+	if (!IsLocallyControlled() || !WeaponWheelWidgetClass || !CombatComponent) return;
+	if (!WeaponWheelWidget)
+	{
+		APlayerController* PC = Cast<APlayerController>(GetController());
+		if (!PC) return;
+		WeaponWheelWidget = CreateWidget<UWeaponWheelWidget>(PC, WeaponWheelWidgetClass);
+	}
+	if (WeaponWheelWidget)
+	{
+		WeaponWheelWidget->BindCombatComponent(CombatComponent);
+		if (!WeaponWheelWidget->IsInViewport()) WeaponWheelWidget->AddToPlayerScreen(50);
+		WeaponWheelWidget->ShowWheel();
+	}
+}
+
+void ACombatCharacterBase::OnWeaponWheelEnded(const FInputActionValue& Value)
+{
+	if (WeaponWheelWidget) WeaponWheelWidget->HideWheel();
 }
 
 void ACombatCharacterBase::OnTargetLockTriggered(const FInputActionValue& Value)
