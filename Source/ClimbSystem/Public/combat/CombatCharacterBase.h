@@ -127,6 +127,15 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Riding|Stash")
 	TObjectPtr<UInputAction> HorseStashInteractAction = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Inventory|Input")
+	TObjectPtr<UInputAction> PlayerInventoryAction = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Inventory|UI")
+	TSubclassOf<UPlayerInventoryWidget> PlayerInventoryWidgetClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UPlayerInventoryWidget> PlayerInventoryWidget = nullptr;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Riding|Stash")
 	TSubclassOf<UHorseWeaponStashWidget> HorseStashWidgetClass;
 	UPROPERTY(Transient) TObjectPtr<UHorseWeaponStashWidget> HorseStashWidget = nullptr;
@@ -201,7 +210,8 @@ protected:
 	void OnNextWeaponTriggered(const FInputActionValue& Value);
 	void OnWeaponWheelStarted(const FInputActionValue& Value);
 	void OnWeaponWheelEnded(const FInputActionValue& Value);
-	void OnHorseStashInteract(const FInputActionValue& Value);\n\tvoid OnPlayerInventoryTriggered(const FInputActionValue& Value);
+	void OnHorseStashInteract(const FInputActionValue& Value);
+	void OnPlayerInventoryTriggered(const FInputActionValue& Value);\n\tvoid OnPlayerInventoryTriggered(const FInputActionValue& Value);
 	void OnTargetLockTriggered(const FInputActionValue& Value);
 	void OnThrowNearbyActorTriggered(const FInputActionValue& Value);
 	void OnMountTriggered(const FInputActionValue& Value);
