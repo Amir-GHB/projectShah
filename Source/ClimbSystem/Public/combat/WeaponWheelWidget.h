@@ -9,6 +9,7 @@
 class UCanvasPanel;
 class UWeaponWheelItemWidget;
 class UCombatComponent;
+class UHorseWeaponAccessComponent;
 
 UCLASS(Blueprintable)
 class CLIMBSYSTEM_API UWeaponWheelWidget : public UUserWidget
@@ -17,6 +18,7 @@ class CLIMBSYSTEM_API UWeaponWheelWidget : public UUserWidget
 public:
     UFUNCTION(BlueprintCallable, Category="Weapon Wheel")
     void BindCombatComponent(UCombatComponent* Component);
+    UFUNCTION(BlueprintCallable, Category="Weapon Wheel") void BindHorseWeaponAccess(UHorseWeaponAccessComponent* Access);
 
     UFUNCTION(BlueprintCallable, Category="Weapon Wheel")
     void ShowWheel();
@@ -45,6 +47,7 @@ protected:
 
 private:
     TWeakObjectPtr<UCombatComponent> BoundCombatComponent;
+    TWeakObjectPtr<UHorseWeaponAccessComponent> BoundHorseAccess;
     void ArrangeItems();
     UFUNCTION()
     void HandleItemSelected(EWeaponType WeaponType);
