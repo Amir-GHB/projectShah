@@ -22,6 +22,7 @@ void UWeaponWheelWidget::BindCombatComponent(UCombatComponent* Component)
 void UWeaponWheelWidget::BindHorseWeaponAccess(UHorseWeaponAccessComponent* Access)
 {
     BoundHorseAccess = Access;
+    if (Access) Access->RefreshNearbyHorse();
     ArrangeItems();
 }
 
