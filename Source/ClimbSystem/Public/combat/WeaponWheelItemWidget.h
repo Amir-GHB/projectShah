@@ -7,6 +7,7 @@
 #include "WeaponWheelItemWidget.generated.h"
 
 class UButton;
+class UTextBlock;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnWeaponWheelItemSelected, EWeaponType, WeaponType);
 
@@ -18,6 +19,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Weapon Wheel")
     EWeaponType WeaponType = EWeaponType::Sword;
 
+    UFUNCTION(BlueprintCallable, Category="Weapon Wheel") void SetWeaponAvailability(bool bAvailable, bool bHorseSource);
+
     UPROPERTY(BlueprintAssignable, Category="Weapon Wheel")
     FOnWeaponWheelItemSelected OnSelected;
 
@@ -26,6 +29,8 @@ protected:
 
     UPROPERTY(meta=(BindWidgetOptional))
     TObjectPtr<UButton> SelectButton = nullptr;
+
+    UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UTextBlock> HorseSourceLabel = nullptr;
 
 private:
     UFUNCTION()
