@@ -34,6 +34,6 @@ private:
  UPROPERTY(Transient) TObjectPtr<UTexture2D> CachedIcon=nullptr;
  EWeaponType WeaponType=EWeaponType::Sword;
  bool bHorseSource=false;
- void BuildDefaultVisual();
+
  static FText GetWeaponDisplayName(EWeaponType Type);
 };
