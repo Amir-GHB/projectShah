@@ -25,7 +25,6 @@ public:
  UFUNCTION(BlueprintCallable, Category="Horse Stash") bool RefreshNearbyHorse();
  UFUNCTION(BlueprintCallable, Category="Horse Stash") bool TransferToHorse(EWeaponType Type);
  UFUNCTION(BlueprintCallable, Category="Horse Stash") bool TransferFromHorse(EWeaponType Type);
- UFUNCTION(BlueprintCallable, Category="Horse Stash") void SetActiveWeapon(EWeaponType Type);
  UFUNCTION(BlueprintPure, Category="Horse Stash") bool IsHorseSourced(EWeaponType Type) const;
  UFUNCTION(BlueprintPure, Category="Horse Stash") bool IsWeaponAvailable(EWeaponType Type) const;
  UFUNCTION(BlueprintPure, Category="Horse Stash") TArray<EWeaponType> GetAvailableWeapons() const;
