@@ -7,22 +7,20 @@
 - Horse stash has no capacity limit but accepts each supported weapon type only once.
 - Unarmed and CustomWeapon are excluded from both storage containers.
 
-## Runtime UI
-- `UWeaponInventoryItemWidget` represents one weapon. It displays the weapon icon when configured on the spawned weapon actor, otherwise its name, and supports drag detection.
-- `UWeaponInventoryContainerWidget` is the reusable drop target. Its default layout is a ScrollBox containing a WrapBox, so items flow across rows before wrapping. This is a flow layout, not a cell/grid inventory.
-- `UPlayerInventoryWidget` shows the player's stored weapons.
-- `UHorseWeaponStashWidget` opens the player inventory and nearby horse stash side by side. Drag from player to horse to deposit, or horse to player to withdraw.
-- A container only accepts drops from the opposite storage. The access component performs all capacity, duplicate, equipped-weapon, mounted-state, and ownership checks. Rejected drops leave the source item in place.
-- Inventory and stash changes broadcast through the access component so both visible containers refresh automatically.
+## Runtime UI and Blueprint ownership
+- Inventory UI is hosted inside `UCombatPlayerHUDWidget`. Separate runtime inventory and stash widgets are no longer created by the character.
+- `UWeaponInventoryContainerWidget` populates a designer-created WrapBox named `ItemsWrapBox` with custom item widgets. It does not construct its own visual tree.
+- `UWeaponInventoryItemWidget` handles weapon data and drag/drop behavior. The item visual tree is defined in its Widget Blueprint using optional `WeaponIconImage` and `WeaponNameText` named controls.
+- `UCombatPlayerHUDWidget` toggles its designer-defined `InventoryOverlay` and the two containers named `PlayerInventoryContainer` and `HorseStashContainer`. The HUD code handles visibility, data binding, cursor and input mode.
+- When the player opens inventory, only the player container is visible. Interacting with a horse opens both containers in the same HUD overlay.
+- Both container widgets use the same transfer rules and refresh through the access component.
 
-## Input and widget setup
-1. Assign an Enhanced Input Action to `PlayerInventoryAction` on the player character. Pressing it toggles the player inventory while on foot.
-2. Assign an Enhanced Input Action to `HorseStashInteractAction`. Pressing it near an eligible horse toggles the combined player-inventory/horse-stash screen.
-3. Optionally assign Widget Blueprints to `PlayerInventoryWidgetClass` and `HorseStashWidgetClass` to customize appearance. The native base widgets have functional default layouts, so the class fields may be left unset.
-4. To customize a container, create a Widget Blueprint based on `WeaponInventoryContainerWidget`, place a WrapBox named `ItemsWrapBox`, and set `ItemWidgetClass` to a Widget Blueprint based on `WeaponInventoryItemWidget`. If no WrapBox is provided, the native container creates a ScrollBox + WrapBox automatically.
-5. For a custom item layout, add optional named widgets `WeaponIconImage` and `WeaponNameText` to the item Widget Blueprint. The native item widget creates a simple icon/name layout when no designer tree is supplied.
-6. For a custom player inventory screen, place a `WeaponInventoryContainerWidget` named `PlayerInventoryContainer`. For a custom horse stash screen, place two containers named `PlayerInventoryContainer` and `HorseStashContainer`.
-7. Keep the container's `ItemWidgetClass` configured on its Widget Blueprint if you want a custom item visual. The native base item widget is used when it is unset.
+## Blueprint setup
+1. Create `WBP_WeaponInventoryItem` based on `UWeaponInventoryItemWidget`. Define its visual elements, including named `WeaponIconImage` (Image) and `WeaponNameText` (TextBlock) if used. Blueprint defines the widget objects only; C++ supplies their data and drag behavior.
+2. Create `WBP_WeaponInventoryContainer` based on `UWeaponInventoryContainerWidget`. Place a ScrollBox containing a WrapBox named `ItemsWrapBox` in the designer. Set the container's `ItemWidgetClass` to `WBP_WeaponInventoryItem` in class defaults.
+3. Create or update `WBP_PlayerHUD` based on `UCombatPlayerHUDWidget`. Keep existing HUD health/weapon icon controls. Add a widget named `InventoryOverlay` and inside it create the two containers named `PlayerInventoryContainer` and `HorseStashContainer`, both based on the container class. Assign each container's `ItemWidgetClass` in its Blueprint class defaults. The overlay should be collapsed by default; C++ also collapses it on construct.
+4. Assign `WBP_PlayerHUD` to `PlayerHUDWidgetClass` on the character. The `PlayerInventoryAction` and `HorseStashInteractAction` Enhanced Input Actions remain configured on the character.
+5. Do not create standalone inventory or horse-stash widget classes for this flow. Their runtime visibility and binding are controlled by the existing HUD and character C++.
 
 ## Weapon holsters and combat
 - `UCombatComponent` listens to `UWeaponInventoryComponent::OnInventoryChanged`. Only weapons present in the inventory list (plus the always-available Rope) remain visible on the player's holster sockets. Weapons moved to the horse stash are hidden from the player's holsters.
