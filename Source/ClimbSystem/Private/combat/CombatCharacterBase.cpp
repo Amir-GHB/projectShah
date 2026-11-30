@@ -140,6 +140,11 @@ void ACombatCharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		HorseStashWidget->RemoveFromParent();
 		HorseStashWidget = nullptr;
 	}
+	if (IsValid(PlayerInventoryWidget))
+	{
+		PlayerInventoryWidget->RemoveFromParent();
+		PlayerInventoryWidget = nullptr;
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -311,6 +316,10 @@ void ACombatCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 		if (HorseStashInteractAction)
 		{
 			EnhancedInput->BindAction(HorseStashInteractAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnHorseStashInteract);
+		}
+		if (PlayerInventoryAction)
+		{
+			EnhancedInput->BindAction(PlayerInventoryAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnPlayerInventoryTriggered);
 		}
 		if (WeaponWheelAction)
 		{
