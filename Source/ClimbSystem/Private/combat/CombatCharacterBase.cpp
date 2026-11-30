@@ -460,7 +460,7 @@ void ACombatCharacterBase::OnWeaponWheelEnded(const FInputActionValue& Value)
 
 void ACombatCharacterBase::OnHorseStashInteract(const FInputActionValue& Value)
 {
-	if (!HorseWeaponAccessComponent || !HorseStashWidgetClass || (RidingComponent && RidingComponent->IsMounted())) return;
+	if (!HorseWeaponAccessComponent || (RidingComponent && RidingComponent->IsMounted())) return;
 	if (HorseStashWidget && HorseStashWidget->IsInViewport())
 	{
 		HorseStashWidget->CloseStash();
@@ -470,7 +470,11 @@ void ACombatCharacterBase::OnHorseStashInteract(const FInputActionValue& Value)
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC) return;
 	if (PlayerInventoryWidget && PlayerInventoryWidget->IsInViewport()) PlayerInventoryWidget->RemoveFromParent();
-	if (!HorseStashWidget) HorseStashWidget = CreateWidget<UHorseWeaponStashWidget>(PC, HorseStashWidgetClass);
+	if (!HorseStashWidget)
+	{
+		UClass* WidgetClass = HorseStashWidgetClass ? HorseStashWidgetClass.Get() : UHorseWeaponStashWidget::StaticClass();
+		HorseStashWidget = CreateWidget<UHorseWeaponStashWidget>(PC, WidgetClass);
+	}
 	if (HorseStashWidget)
 	{
 		HorseStashWidget->BindAccessComponent(HorseWeaponAccessComponent);
@@ -485,7 +489,7 @@ void ACombatCharacterBase::OnHorseStashInteract(const FInputActionValue& Value)
 
 void ACombatCharacterBase::OnPlayerInventoryTriggered(const FInputActionValue& Value)
 {
-	if (!IsLocallyControlled() || !PlayerInventoryWidgetClass || !HorseWeaponAccessComponent) return;
+	if (!IsLocallyControlled() || !HorseWeaponAccessComponent) return;
 	if (HorseStashWidget && HorseStashWidget->IsInViewport()) return;
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC) return;
@@ -494,7 +498,11 @@ void ACombatCharacterBase::OnPlayerInventoryTriggered(const FInputActionValue& V
 		PlayerInventoryWidget->CloseInventory();
 		return;
 	}
-	if (!PlayerInventoryWidget) PlayerInventoryWidget = CreateWidget<UPlayerInventoryWidget>(PC, PlayerInventoryWidgetClass);
+	if (!PlayerInventoryWidget)
+	{
+		UClass* WidgetClass = PlayerInventoryWidgetClass ? PlayerInventoryWidgetClass.Get() : UPlayerInventoryWidget::StaticClass();
+		PlayerInventoryWidget = CreateWidget<UPlayerInventoryWidget>(PC, WidgetClass);
+	}
 	if (!PlayerInventoryWidget) return;
 	PlayerInventoryWidget->BindAccessComponent(HorseWeaponAccessComponent);
 	if (!PlayerInventoryWidget->IsInViewport()) PlayerInventoryWidget->AddToPlayerScreen(40);
