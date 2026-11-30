@@ -2,6 +2,8 @@
 
 #include "combat/CombatComponent.h"
 #include "riding/HorseWeaponAccessComponent.h"
+#include "riding/HorseWeaponStashComponent.h"
+#include "riding/HorseCharacter.h"
 #include "combat/CombatCharacterBase.h"
 #include "riding/RidingComponent.h"
 #include "combat/CombatTargetingComponent.h"
@@ -307,6 +309,22 @@ void UCombatComponent::FinishWeaponSwap()
 	CurrentWeapon = Target;
 	CurrentWeaponType = PendingWeaponType;
 	CurrentWeapon->AttachToHand(OwningCharacter.Get());
+	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
+	{
+		if (Character->RidingComponent && Character->RidingComponent->IsMounted())
+		{
+			if (AHorseCharacter* Horse = Character->RidingComponent->GetCurrentHorse())
+			{
+				if (UHorseWeaponStashComponent* Stash = Horse->FindComponentByClass<UHorseWeaponStashComponent>())
+				{
+					for (EWeaponType StashedType : Stash->Weapons)
+					{
+						Stash->SetWeaponDrawn(StashedType, StashedType == CurrentWeaponType);
+					}
+				}
+			}
+		}
+	}
 	bWeaponSwapActive = false;
 	bPlayingUnequipMontage = false;
 	WeaponBeingEquipped.Reset();
