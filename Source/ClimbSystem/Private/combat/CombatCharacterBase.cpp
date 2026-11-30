@@ -207,7 +207,8 @@ void ACombatCharacterBase::ConfigureHorseInput(AHorseCharacter* Horse) const
 {
 	if (!IsValid(Horse)) return;
 	Horse->SetRiderInputActions(MoveAction, LookAction, SprintAction, MountAction,
-		AttackAction, AimAction, NextWeaponAction, GuardAction, ParryAction, TargetLockAction, HideOnHorseAction);
+		AttackAction, AimAction, NextWeaponAction, GuardAction, ParryAction, TargetLockAction, HideOnHorseAction,
+		WeaponWheelAction);
 }
 
 void ACombatCharacterBase::SetPendingThrowable(AThrowableTreeActor* Throwable)
@@ -422,6 +423,19 @@ void ACombatCharacterBase::OnNextWeaponTriggered(const FInputActionValue& Value)
 	if (CombatComponent)
 	{
 		CombatComponent->SwitchToNextWeapon();
+	}
+}
+
+void ACombatCharacterBase::SetWeaponWheelVisible(bool bVisible)
+{
+	if (bVisible)
+	{
+		const FInputActionValue EmptyValue;
+		OnWeaponWheelStarted(EmptyValue);
+	}
+	else if (WeaponWheelWidget)
+	{
+		WeaponWheelWidget->HideWheel();
 	}
 }
 
