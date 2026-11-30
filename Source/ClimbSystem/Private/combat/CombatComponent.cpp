@@ -2,6 +2,7 @@
 
 #include "combat/CombatComponent.h"
 #include "riding/HorseWeaponAccessComponent.h"
+#include "combat/WeaponInventoryComponent.h"
 #include "riding/HorseWeaponStashComponent.h"
 #include "riding/HorseCharacter.h"
 #include "combat/CombatCharacterBase.h"
@@ -51,6 +52,17 @@ void UCombatComponent::BeginPlay()
 		else
 		{
 			UE_LOG(LogTemp, Error, TEXT("[CombatComponent] Failed to spawn weapon type %d"), static_cast<int32>(Pair.Key));
+		}
+	}
+
+	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
+	{
+		if (Character->WeaponInventoryComponent && DefaultWeaponType != EWeaponType::Rope
+			&& DefaultWeaponType != EWeaponType::Unarmed && DefaultWeaponType != EWeaponType::CustomWeapon
+			&& !Character->WeaponInventoryComponent->ContainsWeapon(DefaultWeaponType)
+			&& Character->WeaponInventoryComponent->CanAddWeapon(DefaultWeaponType))
+		{
+			Character->WeaponInventoryComponent->AddWeapon(DefaultWeaponType);
 		}
 	}
 
