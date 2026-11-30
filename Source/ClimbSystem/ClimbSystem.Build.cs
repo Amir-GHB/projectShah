@@ -21,6 +21,7 @@ public class ClimbSystem : ModuleRules
 			"GameplayStateTreeModule",
 			"UMG",
 			"Slate",
+			"SlateCore",
 			"MotionWarping"
 		});
 
