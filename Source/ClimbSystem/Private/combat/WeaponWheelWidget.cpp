@@ -2,6 +2,7 @@
 #include "combat/WeaponWheelWidget.h"
 #include "combat/WeaponWheelItemWidget.h"
 #include "combat/CombatComponent.h"
+#include "riding/HorseWeaponAccessComponent.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "GameFramework/PlayerController.h"
@@ -15,6 +16,12 @@ void UWeaponWheelWidget::NativeConstruct()
 void UWeaponWheelWidget::BindCombatComponent(UCombatComponent* Component)
 {
     BoundCombatComponent = Component;
+    ArrangeItems();
+}
+
+void UWeaponWheelWidget::BindHorseWeaponAccess(UHorseWeaponAccessComponent* Access)
+{
+    BoundHorseAccess = Access;
     ArrangeItems();
 }
 
@@ -52,7 +59,10 @@ void UWeaponWheelWidget::ArrangeItems()
         {
             Item->OnSelected.RemoveDynamic(this, &UWeaponWheelWidget::HandleItemSelected);
             Item->OnSelected.AddDynamic(this, &UWeaponWheelWidget::HandleItemSelected);
-            Items.Add(Item);
+            const bool bAvailable = !BoundHorseAccess.IsValid() || BoundHorseAccess->IsWeaponAvailable(Item->WeaponType);
+            const bool bHorseSource = BoundHorseAccess.IsValid() && BoundHorseAccess->IsHorseSourced(Item->WeaponType);
+            Item->SetWeaponAvailability(bAvailable, bHorseSource);
+            if (bAvailable) Items.Add(Item);
         }
     }
     const int32 Count = Items.Num();
