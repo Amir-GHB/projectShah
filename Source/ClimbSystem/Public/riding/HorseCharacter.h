@@ -12,6 +12,7 @@ class UCameraComponent;
 class UInputAction;
 class URidingComponent;
 class UCombatComponent;
+class UHorseWeaponStashComponent;
 struct FInputActionValue;
 
 UCLASS(Blueprintable)
@@ -29,6 +30,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Horse|Camera")
 	TObjectPtr<UCameraComponent> FollowCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Horse|Stash")
+	TObjectPtr<UHorseWeaponStashComponent> WeaponStashComponent;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Horse|Riding")
 	FName RiderAttachSocketName = TEXT("Rider_Socket");
