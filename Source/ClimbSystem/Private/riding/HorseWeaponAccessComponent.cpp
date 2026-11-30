@@ -24,7 +24,7 @@ bool UHorseWeaponAccessComponent::TransferFromHorse(EWeaponType T){ if(!RefreshN
 void UHorseWeaponAccessComponent::SetActiveWeapon(EWeaponType T){ if(HorseSourcedWeaponTypes.Contains(T)) return; if(AvailableWeaponTypes.Contains(T)) return; }
 bool UHorseWeaponAccessComponent::IsHorseSourced(EWeaponType T) const { return IsMountedOnHorse()&&HorseSourcedWeaponTypes.Contains(T); }
 bool UHorseWeaponAccessComponent::IsWeaponAvailable(EWeaponType T) const { return AvailableWeaponTypes.Contains(T); }
-TArray<EWeaponType> UHorseWeaponAccessComponent::GetAvailableWeapons() const { return AvailableWeaponTypes; }
+TArray<EWeaponType> UHorseWeaponAccessComponent::GetAvailableWeapons() const { if(UWeaponInventoryComponent* I=GetInventory()) return I->Weapons; return {}; }
 TArray<EWeaponType> UHorseWeaponAccessComponent::GetHorseWeapons() const { if(UHorseWeaponStashComponent* S=GetStash()) return S->Weapons; return {}; }
 void UHorseWeaponAccessComponent::RebuildAvailability(){
  AvailableWeaponTypes.Reset(); HorseSourcedWeaponTypes.Reset(); if(auto* I=GetInventory()) AvailableWeaponTypes.Append(I->Weapons);
