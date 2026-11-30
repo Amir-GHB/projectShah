@@ -5,6 +5,7 @@
 #include "riding/RidingComponent.h"
 #include "combat/WeaponInventoryComponent.h"
 #include "riding/HorseWeaponAccessComponent.h"
+#include "riding/HorseWeaponStashWidget.h"
 #include "riding/HorseCharacter.h"
 #include "combat/CombatTargetingComponent.h"
 #include "combat/CombatPositioningComponent.h"
@@ -428,6 +429,7 @@ void ACombatCharacterBase::OnWeaponWheelStarted(const FInputActionValue& Value)
 	if (WeaponWheelWidget)
 	{
 		WeaponWheelWidget->BindCombatComponent(CombatComponent);
+		WeaponWheelWidget->BindHorseWeaponAccess(HorseWeaponAccessComponent);
 		if (!WeaponWheelWidget->IsInViewport()) WeaponWheelWidget->AddToPlayerScreen(50);
 		WeaponWheelWidget->ShowWheel();
 	}
