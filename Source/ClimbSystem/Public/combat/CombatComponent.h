@@ -348,6 +348,7 @@ protected:
 	void PlayUnequipMontageOrContinue();
 	void PlayEquipMontageOrFinish();
 	void FinishWeaponSwap();
+	UFUNCTION() void HandlePlayerInventoryChanged();
 	void SetCombatState(ECombatState NewState);
 	void RefreshAnimationState();
 	void ClearInputBuffer();
