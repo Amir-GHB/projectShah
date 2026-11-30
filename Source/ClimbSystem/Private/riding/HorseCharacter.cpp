@@ -1,6 +1,7 @@
 // Copyright Epic Games / Modular Combat System. All Rights Reserved.
 
 #include "riding/HorseCharacter.h"
+#include "riding/HorseWeaponStashComponent.h"
 #include "riding/RidingComponent.h"
 #include "combat/CombatComponent.h"
 #include "combat/CombatCharacterBase.h"
@@ -19,6 +20,7 @@ AHorseCharacter::AHorseCharacter()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	PrimaryActorTick.bStartWithTickEnabled = false;
+	WeaponStashComponent = CreateDefaultSubobject<UHorseWeaponStashComponent>(TEXT("WeaponStashComponent"));
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("HorseCameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
