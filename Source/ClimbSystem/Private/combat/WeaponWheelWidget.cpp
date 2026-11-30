@@ -54,14 +54,17 @@ void UWeaponWheelWidget::ArrangeItems()
 {
     if (!WheelCanvas) return;
     TArray<UWeaponWheelItemWidget*> Items;
+    TSet<EWeaponType> SeenWeaponTypes;
     for (UWidget* Child : WheelCanvas->GetAllChildren())
     {
         if (UWeaponWheelItemWidget* Item = Cast<UWeaponWheelItemWidget>(Child))
         {
             Item->OnSelected.RemoveDynamic(this, &UWeaponWheelWidget::HandleItemSelected);
             Item->OnSelected.AddDynamic(this, &UWeaponWheelWidget::HandleItemSelected);
-            const bool bAvailable = !BoundHorseAccess.IsValid() || BoundHorseAccess->IsWeaponAvailable(Item->WeaponType);
-            const bool bHorseSource = BoundHorseAccess.IsValid() && BoundHorseAccess->IsHorseSourced(Item->WeaponType);
+            const bool bUnique = !SeenWeaponTypes.Contains(Item->WeaponType);
+            SeenWeaponTypes.Add(Item->WeaponType);
+            const bool bAvailable = bUnique && (!BoundHorseAccess.IsValid() || BoundHorseAccess->IsWeaponAvailable(Item->WeaponType));
+            const bool bHorseSource = bAvailable && BoundHorseAccess.IsValid() && BoundHorseAccess->IsHorseSourced(Item->WeaponType);
             Item->SetWeaponAvailability(bAvailable, bHorseSource);
             if (bAvailable) Items.Add(Item);
         }
