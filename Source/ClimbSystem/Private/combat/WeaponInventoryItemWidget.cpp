@@ -6,7 +6,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "InputCoreTypes.h"
-void UWeaponInventoryItemWidget::NativeOnInitialized(){Super::NativeOnInitialized();BuildDefaultVisual();}
+void UWeaponInventoryItemWidget::NativeOnInitialized(){Super::NativeOnInitialized();}
 void UWeaponInventoryItemWidget::BuildDefaultVisual()
 {
  if(!WidgetTree||WidgetTree->RootWidget)return;
