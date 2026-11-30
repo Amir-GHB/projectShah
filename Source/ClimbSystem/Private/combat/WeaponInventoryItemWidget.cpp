@@ -1,24 +1,9 @@
 #include "combat/WeaponInventoryItemWidget.h"
-#include "Components/HorizontalBox.h"
 #include "Components/Image.h"
-#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
-#include "Blueprint/WidgetTree.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "InputCoreTypes.h"
 void UWeaponInventoryItemWidget::NativeOnInitialized(){Super::NativeOnInitialized();}
-void UWeaponInventoryItemWidget::BuildDefaultVisual()
-{
- if(!WidgetTree||WidgetTree->RootWidget)return;
- USizeBox* SizeBox=WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("ItemSize"));SizeBox->SetWidthOverride(ItemSize.X);SizeBox->SetHeightOverride(ItemSize.Y);
- UHorizontalBox* Row=WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("ItemRow"));
- UImage* Image=WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("WeaponIcon"));
- UTextBlock* Label=WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("WeaponName"));Label->SetAutoWrapText(true);
- Row->AddChildToHorizontalBox(Image);Row->AddChildToHorizontalBox(Label);
- Row->SetVisibility(ESlateVisibility::SelfHitTestInvisible);Image->SetVisibility(ESlateVisibility::SelfHitTestInvisible);Label->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
- SizeBox->SetContent(Row);WidgetTree->RootWidget=SizeBox;
- WeaponIconImage=Image;WeaponNameText=Label;
-}
 FText UWeaponInventoryItemWidget::GetWeaponDisplayName(EWeaponType Type)
 {
  switch(Type){case EWeaponType::Sword:return FText::FromString(TEXT("Sword"));case EWeaponType::Spear:return FText::FromString(TEXT("Spear"));case EWeaponType::BullHeadHammer:return FText::FromString(TEXT("Bullhead Hammer"));case EWeaponType::Bow:return FText::FromString(TEXT("Bow"));case EWeaponType::Rope:return FText::FromString(TEXT("Rope"));case EWeaponType::Unarmed:return FText::FromString(TEXT("Unarmed"));default:return FText::FromString(TEXT("Weapon"));}
