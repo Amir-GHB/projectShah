@@ -3,6 +3,8 @@
 #include "combat/CombatCharacterBase.h"
 #include "combat/CombatComponent.h"
 #include "riding/RidingComponent.h"
+#include "combat/WeaponInventoryComponent.h"
+#include "riding/HorseWeaponAccessComponent.h"
 #include "riding/HorseCharacter.h"
 #include "combat/CombatTargetingComponent.h"
 #include "combat/CombatPositioningComponent.h"
@@ -35,6 +37,8 @@ ACombatCharacterBase::ACombatCharacterBase()
 	DamageReactionComponent = CreateDefaultSubobject<UDamageReactionComponent>(TEXT("DamageReactionComponent"));
 	MotionWarpingComponent = CreateDefaultSubobject<UMotionWarpingComponent>(TEXT("MotionWarpingComponent"));
 	RidingComponent = CreateDefaultSubobject<URidingComponent>(TEXT("RidingComponent"));
+	WeaponInventoryComponent = CreateDefaultSubobject<UWeaponInventoryComponent>(TEXT("WeaponInventoryComponent"));
+	HorseWeaponAccessComponent = CreateDefaultSubobject<UHorseWeaponAccessComponent>(TEXT("HorseWeaponAccessComponent"));
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
