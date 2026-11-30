@@ -31,8 +31,8 @@ void UWeaponInventoryContainerWidget::RefreshItems()
   if(UUniformGridSlot* Slot=ItemsGrid->AddChildToUniformGrid(Item,ItemIndex/GridColumnCount,ItemIndex%GridColumnCount))
   {
    Slot->SetPadding(FMargin(ItemSpacing*0.5f));
-   Slot->SetHorizontalAlignment(HAlign_Fill);
-   Slot->SetVerticalAlignment(VAlign_Fill);
+   Slot->SetHorizontalAlignment(HAlign_Center);
+   Slot->SetVerticalAlignment(VAlign_Center);
   }
  }
 }
