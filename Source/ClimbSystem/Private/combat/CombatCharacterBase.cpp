@@ -5,8 +5,6 @@
 #include "riding/RidingComponent.h"
 #include "combat/WeaponInventoryComponent.h"
 #include "riding/HorseWeaponAccessComponent.h"
-#include "riding/HorseWeaponStashWidget.h"
-#include "combat/PlayerInventoryWidget.h"
 #include "riding/HorseCharacter.h"
 #include "combat/CombatTargetingComponent.h"
 #include "combat/CombatPositioningComponent.h"
@@ -120,6 +118,7 @@ void ACombatCharacterBase::InitializePlayerHUD()
 	if (IsValid(PlayerHUDWidget))
 	{
 		PlayerHUDWidget->BindToPlayer(this);
+		PlayerHUDWidget->BindInventoryAccess(HorseWeaponAccessComponent);
 		if (!PlayerHUDWidget->IsInViewport()) PlayerHUDWidget->AddToPlayerScreen(10);
 	}
 }
@@ -135,16 +134,6 @@ void ACombatCharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		PlayerHUDWidget->RemoveFromParent();
 		PlayerHUDWidget = nullptr;
-	}
-	if (IsValid(HorseStashWidget))
-	{
-		HorseStashWidget->RemoveFromParent();
-		HorseStashWidget = nullptr;
-	}
-	if (IsValid(PlayerInventoryWidget))
-	{
-		PlayerInventoryWidget->RemoveFromParent();
-		PlayerInventoryWidget = nullptr;
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -461,57 +450,35 @@ void ACombatCharacterBase::OnWeaponWheelEnded(const FInputActionValue& Value)
 
 void ACombatCharacterBase::OnHorseStashInteract(const FInputActionValue& Value)
 {
-	if (!HorseWeaponAccessComponent || (RidingComponent && RidingComponent->IsMounted())) return;
-	if (HorseStashWidget && HorseStashWidget->IsInViewport())
+	if (!IsLocallyControlled() || !HorseWeaponAccessComponent || !PlayerHUDWidget || (RidingComponent && RidingComponent->IsMounted())) return;
+	if (bHorseStashOverlayOpen)
 	{
-		HorseStashWidget->CloseStash();
+		PlayerHUDWidget->CloseInventoryOverlay();
+		bHorseStashOverlayOpen = false;
+		bInventoryOverlayOpen = false;
 		return;
 	}
 	if (!HorseWeaponAccessComponent->RefreshNearbyHorse()) return;
-	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC) return;
-	if (PlayerInventoryWidget && PlayerInventoryWidget->IsInViewport()) PlayerInventoryWidget->RemoveFromParent();
-	if (!HorseStashWidget)
-	{
-		UClass* WidgetClass = HorseStashWidgetClass ? HorseStashWidgetClass.Get() : UHorseWeaponStashWidget::StaticClass();
-		HorseStashWidget = CreateWidget<UHorseWeaponStashWidget>(PC, WidgetClass);
-	}
-	if (HorseStashWidget)
-	{
-		HorseStashWidget->BindAccessComponent(HorseWeaponAccessComponent);
-		if (!HorseStashWidget->IsInViewport()) HorseStashWidget->AddToPlayerScreen(40);
-		PC->bShowMouseCursor = true;
-		FInputModeGameAndUI Mode;
-		Mode.SetWidgetToFocus(HorseStashWidget->TakeWidget());
-		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-		PC->SetInputMode(Mode);
-	}
+	PlayerHUDWidget->BindInventoryAccess(HorseWeaponAccessComponent);
+	PlayerHUDWidget->OpenHorseStash();
+	bHorseStashOverlayOpen = true;
+	bInventoryOverlayOpen = true;
 }
 
 void ACombatCharacterBase::OnPlayerInventoryTriggered(const FInputActionValue& Value)
 {
-	if (!IsLocallyControlled() || !HorseWeaponAccessComponent) return;
-	if (HorseStashWidget && HorseStashWidget->IsInViewport()) return;
-	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC) return;
-	if (PlayerInventoryWidget && PlayerInventoryWidget->IsInViewport())
+	if (!IsLocallyControlled() || !HorseWeaponAccessComponent || !PlayerHUDWidget) return;
+	if (bInventoryOverlayOpen)
 	{
-		PlayerInventoryWidget->CloseInventory();
+		PlayerHUDWidget->CloseInventoryOverlay();
+		bInventoryOverlayOpen = false;
+		bHorseStashOverlayOpen = false;
 		return;
 	}
-	if (!PlayerInventoryWidget)
-	{
-		UClass* WidgetClass = PlayerInventoryWidgetClass ? PlayerInventoryWidgetClass.Get() : UPlayerInventoryWidget::StaticClass();
-		PlayerInventoryWidget = CreateWidget<UPlayerInventoryWidget>(PC, WidgetClass);
-	}
-	if (!PlayerInventoryWidget) return;
-	PlayerInventoryWidget->BindAccessComponent(HorseWeaponAccessComponent);
-	if (!PlayerInventoryWidget->IsInViewport()) PlayerInventoryWidget->AddToPlayerScreen(40);
-	PC->bShowMouseCursor = true;
-	FInputModeGameAndUI Mode;
-	Mode.SetWidgetToFocus(PlayerInventoryWidget->TakeWidget());
-	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	PC->SetInputMode(Mode);
+	PlayerHUDWidget->BindInventoryAccess(HorseWeaponAccessComponent);
+	PlayerHUDWidget->OpenPlayerInventory();
+	bInventoryOverlayOpen = true;
+	bHorseStashOverlayOpen = false;
 }
 
 void ACombatCharacterBase::OnTargetLockTriggered(const FInputActionValue& Value)
