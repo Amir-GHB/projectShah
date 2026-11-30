@@ -8,6 +8,7 @@
 #include "Components/WrapBox.h"
 #include "Components/WrapBoxSlot.h"
 #include "Blueprint/WidgetTree.h"
+#include "Input/DragAndDrop.h"
 void UWeaponInventoryContainerWidget::NativeOnInitialized(){Super::NativeOnInitialized();BuildDefaultContainer();}
 void UWeaponInventoryContainerWidget::BuildDefaultContainer()
 {
