@@ -10,12 +10,17 @@
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
+#include "combat/WeaponInventoryContainerWidget.h"
+#include "riding/HorseWeaponAccessComponent.h"
+#include "Components/Widget.h"
+#include "GameFramework/PlayerController.h"
 
 void UCombatPlayerHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	RefreshHealth();
 	RefreshWeaponIcon();
+	if (InventoryOverlay) InventoryOverlay->SetVisibility(ESlateVisibility::Collapsed);
 }
 
 void UCombatPlayerHUDWidget::BindToPlayer(ACombatCharacterBase* Character)
@@ -46,6 +51,25 @@ void UCombatPlayerHUDWidget::BindToPlayer(ACombatCharacterBase* Character)
 
 	RefreshHealth();
 	RefreshWeaponIcon();
+}
+
+void UCombatPlayerHUDWidget::BindInventoryAccess(UHorseWeaponAccessComponent* Access)
+{
+ BoundInventoryAccess=Access; if(PlayerInventoryContainer)PlayerInventoryContainer->BindAccessComponent(Access,false); if(HorseStashContainer)HorseStashContainer->BindAccessComponent(Access,true);
+}
+void UCombatPlayerHUDWidget::OpenPlayerInventory()
+{
+ if(!InventoryOverlay||!PlayerInventoryContainer)return; if(HorseStashContainer)HorseStashContainer->SetVisibility(ESlateVisibility::Collapsed); PlayerInventoryContainer->SetVisibility(ESlateVisibility::Visible); InventoryOverlay->SetVisibility(ESlateVisibility::Visible); bInventoryOverlayOpen=true;
+ if(APlayerController* PC=GetOwningPlayer()){PC->bShowMouseCursor=true;FInputModeGameAndUI Mode;Mode.SetWidgetToFocus(TakeWidget());Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);PC->SetInputMode(Mode);}
+}
+void UCombatPlayerHUDWidget::OpenHorseStash()
+{
+ if(!InventoryOverlay||!PlayerInventoryContainer||!HorseStashContainer)return;PlayerInventoryContainer->SetVisibility(ESlateVisibility::Visible);HorseStashContainer->SetVisibility(ESlateVisibility::Visible);InventoryOverlay->SetVisibility(ESlateVisibility::Visible);bInventoryOverlayOpen=true;
+ if(APlayerController* PC=GetOwningPlayer()){PC->bShowMouseCursor=true;FInputModeGameAndUI Mode;Mode.SetWidgetToFocus(TakeWidget());Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);PC->SetInputMode(Mode);}
+}
+void UCombatPlayerHUDWidget::CloseInventoryOverlay()
+{
+ if(InventoryOverlay)InventoryOverlay->SetVisibility(ESlateVisibility::Collapsed);bInventoryOverlayOpen=false;if(APlayerController* PC=GetOwningPlayer()){PC->bShowMouseCursor=false;PC->SetInputMode(FInputModeGameOnly());}
 }
 
 void UCombatPlayerHUDWidget::UnbindFromPlayer()
