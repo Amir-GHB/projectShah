@@ -14,6 +14,8 @@ struct FHorseHolsterVisual
  UPROPERTY(EditAnywhere, BlueprintReadOnly) TObjectPtr<UStaticMesh> Mesh = nullptr;
  UPROPERTY(EditAnywhere, BlueprintReadOnly) FName SocketName = NAME_None;
  UPROPERTY(EditAnywhere, BlueprintReadOnly) FTransform RelativeTransform = FTransform::Identity;
+protected:
+ virtual void BeginPlay() override;
 private:
  UPROPERTY(Transient) TMap<EWeaponType, TObjectPtr<class UStaticMeshComponent>> HolsterComponents;
  void RefreshHolsterVisuals();
