@@ -119,6 +119,10 @@ void UCombatComponent::EquipWeapon(EWeaponType NewWeaponType)
 	if (NewWeaponType == CurrentWeaponType && IsValid(CurrentWeapon)) return;
 	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
 	{
+		if (Character->HorseWeaponAccessComponent)
+		{
+			Character->HorseWeaponAccessComponent->RefreshNearbyHorse();
+		}
 		if (Character->HorseWeaponAccessComponent
 			&& !Character->HorseWeaponAccessComponent->IsWeaponAvailable(NewWeaponType))
 		{
@@ -343,6 +347,10 @@ void UCombatComponent::FinishWeaponSwap()
 
 void UCombatComponent::SwitchToNextWeapon()
 {
+	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
+	{
+		if (Character->HorseWeaponAccessComponent) Character->HorseWeaponAccessComponent->RefreshNearbyHorse();
+	}
 	TArray<EWeaponType> ValidTypes;
 	for (EWeaponType Type : WeaponCycleOrder)
 	{
