@@ -20,6 +20,8 @@ class UCombatPlayerHUDWidget;
 class UWeaponWheelWidget;
 class UMotionWarpingComponent;
 class URidingComponent;
+class UWeaponInventoryComponent;
+class UHorseWeaponAccessComponent;
 class AHorseCharacter;
 class AThrowableTreeActor;
 struct FInputActionValue;
@@ -53,6 +55,12 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Riding")
 	TObjectPtr<URidingComponent> RidingComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
+	TObjectPtr<UWeaponInventoryComponent> WeaponInventoryComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Riding|Stash")
+	TObjectPtr<UHorseWeaponAccessComponent> HorseWeaponAccessComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
