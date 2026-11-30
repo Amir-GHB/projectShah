@@ -135,6 +135,11 @@ void ACombatCharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		PlayerHUDWidget->RemoveFromParent();
 		PlayerHUDWidget = nullptr;
 	}
+	if (IsValid(HorseStashWidget))
+	{
+		HorseStashWidget->RemoveFromParent();
+		HorseStashWidget = nullptr;
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
