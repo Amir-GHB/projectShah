@@ -31,6 +31,6 @@ protected:
 private:
  UPROPERTY(Transient) TObjectPtr<UHorseWeaponAccessComponent> AccessComponent=nullptr;
  bool bHorseStash=false;
- void BuildDefaultContainer();
+
  UFUNCTION() void HandleAccessChanged();
 };
