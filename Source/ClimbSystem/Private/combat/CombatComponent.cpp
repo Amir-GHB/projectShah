@@ -64,7 +64,12 @@ void UCombatComponent::BeginPlay()
 		{
 			Character->WeaponInventoryComponent->AddWeapon(DefaultWeaponType);
 		}
+		if (Character->WeaponInventoryComponent)
+		{
+			Character->WeaponInventoryComponent->OnInventoryChanged.AddUniqueDynamic(this, &UCombatComponent::HandlePlayerInventoryChanged);
+		}
 	}
+	HandlePlayerInventoryChanged();
 
 	// Intentionally no global AnimInstance montage delegates. All callbacks are bound to
 	// the montage playback initiated here and validated with a generation token.
@@ -79,6 +84,11 @@ void UCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		World->GetTimerManager().ClearTimer(StaggerRecoveryTimer);
 	}
 	ClearParryTimers();
+	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(GetOwner()))
+	{
+		if (Character->WeaponInventoryComponent)
+			Character->WeaponInventoryComponent->OnInventoryChanged.RemoveDynamic(this, &UCombatComponent::HandlePlayerInventoryChanged);
+	}
 	CancelRopeAction(true);
 	if (AWeapon_Bow* Bow = Cast<AWeapon_Bow>(CurrentWeapon)) Bow->CancelDraw();
 	StopActiveAttack(true, true, 0.0f);
@@ -308,6 +318,26 @@ void UCombatComponent::OnWeaponSwapMontageEnded(UAnimMontage* Montage, bool bInt
 	FinishWeaponSwap();
 }
 
+void UCombatComponent::HandlePlayerInventoryChanged()
+{
+	ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get());
+	if (!Character || !Character->WeaponInventoryComponent) return;
+	for (const TPair<EWeaponType, TObjectPtr<AWeaponBase>>& Pair : SpawnedWeapons)
+	{
+		AWeaponBase* Weapon = Pair.Value;
+		if (!IsValid(Weapon)) continue;
+		if (Weapon == CurrentWeapon) continue;
+		if (Character->WeaponInventoryComponent->ContainsWeapon(Pair.Key) || Pair.Key == EWeaponType::Rope)
+		{
+			Weapon->AttachToHolster(Character);
+		}
+		else
+		{
+			Weapon->SetWeaponHidden(true);
+		}
+	}
+}
+
 void UCombatComponent::FinishWeaponSwap()
 {
 	if (!bWeaponSwapActive) return;
@@ -325,6 +355,7 @@ void UCombatComponent::FinishWeaponSwap()
 	CurrentWeapon = Target;
 	CurrentWeaponType = PendingWeaponType;
 	CurrentWeapon->AttachToHand(OwningCharacter.Get());
+	HandlePlayerInventoryChanged();
 	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
 	{
 		if (Character->RidingComponent && Character->RidingComponent->IsMounted())
