@@ -7,6 +7,7 @@
 #include "combat/CombatCharacterBase.h"
 #include "combat/CombatComponent.h"
 #include "riding/HorseWeaponAccessComponent.h"
+#include "riding/HorseWeaponStashComponent.h"
 #include "combat/WeaponInventoryComponent.h"
 #include "combat/CombatAnimInstance.h"
 #include "Camera/CameraComponent.h"
@@ -495,6 +496,10 @@ void URidingComponent::FinishDismount()
 	}
 
 	Horse->SetSprinting(false);
+	if (UHorseWeaponStashComponent* Stash = Horse->FindComponentByClass<UHorseWeaponStashComponent>())
+	{
+		for (EWeaponType Type : Stash->Weapons) Stash->SetWeaponDrawn(Type, false);
+	}
 	Horse->SetCurrentRider(nullptr);
 	Horse->SetRidingState(ERidingState::Unmounted);
 	CameraTransitionHorse = Horse;
