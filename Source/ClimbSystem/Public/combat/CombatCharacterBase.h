@@ -22,6 +22,7 @@ class UMotionWarpingComponent;
 class URidingComponent;
 class UWeaponInventoryComponent;
 class UHorseWeaponAccessComponent;
+class UHorseWeaponStashWidget;
 class AHorseCharacter;
 class AThrowableTreeActor;
 struct FInputActionValue;
@@ -123,6 +124,12 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Combat|UI")
 	TObjectPtr<UInputAction> WeaponWheelAction = nullptr;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Riding|Stash")
+	TObjectPtr<UInputAction> HorseStashInteractAction = nullptr;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Riding|Stash")
+	TSubclassOf<UHorseWeaponStashWidget> HorseStashWidgetClass;
+	UPROPERTY(Transient) TObjectPtr<UHorseWeaponStashWidget> HorseStashWidget = nullptr;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UWeaponWheelWidget> WeaponWheelWidget = nullptr;
 
@@ -193,6 +200,7 @@ protected:
 	void OnNextWeaponTriggered(const FInputActionValue& Value);
 	void OnWeaponWheelStarted(const FInputActionValue& Value);
 	void OnWeaponWheelEnded(const FInputActionValue& Value);
+	void OnHorseStashInteract(const FInputActionValue& Value);
 	void OnTargetLockTriggered(const FInputActionValue& Value);
 	void OnThrowNearbyActorTriggered(const FInputActionValue& Value);
 	void OnMountTriggered(const FInputActionValue& Value);
