@@ -2,6 +2,9 @@
 #include "combat/WeaponInventoryContainerWidget.h"
 #include "riding/HorseWeaponAccessComponent.h"
 #include "Components/HorizontalBox.h"
+#include "Components/VerticalBox.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
 #include "Blueprint/WidgetTree.h"
 #include "GameFramework/PlayerController.h"
 void UHorseWeaponStashWidget::NativeOnInitialized(){Super::NativeOnInitialized();BuildDefaultLayout();}
@@ -9,10 +12,21 @@ void UHorseWeaponStashWidget::BuildDefaultLayout()
 {
  if(!WidgetTree||WidgetTree->RootWidget)return;
  UClass* ClassToCreate=ContainerWidgetClass?ContainerWidgetClass.Get():UWeaponInventoryContainerWidget::StaticClass();
- UHorizontalBox* Row=WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("InventoryAndStashRow"));
  PlayerInventoryContainer=WidgetTree->ConstructWidget<UWeaponInventoryContainerWidget>(ClassToCreate,TEXT("PlayerInventoryContainer"));
  HorseStashContainer=WidgetTree->ConstructWidget<UWeaponInventoryContainerWidget>(ClassToCreate,TEXT("HorseStashContainer"));
- Row->AddChildToHorizontalBox(PlayerInventoryContainer);Row->AddChildToHorizontalBox(HorseStashContainer);WidgetTree->RootWidget=Row;
+ UTextBlock* PlayerHeading=WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("PlayerInventoryHeading"));
+ UTextBlock* HorseHeading=WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("HorseStashHeading"));
+ PlayerHeading->SetText(FText::FromString(TEXT("Player Inventory")));HorseHeading->SetText(FText::FromString(TEXT("Horse Stash")));
+ USizeBox* PlayerSize=WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("PlayerInventorySize"));
+ USizeBox* HorseSize=WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("HorseStashSize"));
+ PlayerSize->SetWidthOverride(460.0f);PlayerSize->SetHeightOverride(420.0f);PlayerSize->SetContent(PlayerInventoryContainer);
+ HorseSize->SetWidthOverride(460.0f);HorseSize->SetHeightOverride(420.0f);HorseSize->SetContent(HorseStashContainer);
+ UVerticalBox* PlayerColumn=WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("PlayerInventoryColumn"));
+ UVerticalBox* HorseColumn=WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("HorseStashColumn"));
+ PlayerColumn->AddChildToVerticalBox(PlayerHeading);PlayerColumn->AddChildToVerticalBox(PlayerSize);
+ HorseColumn->AddChildToVerticalBox(HorseHeading);HorseColumn->AddChildToVerticalBox(HorseSize);
+ UHorizontalBox* Row=WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("InventoryAndStashRow"));
+ Row->AddChildToHorizontalBox(PlayerColumn);Row->AddChildToHorizontalBox(HorseColumn);WidgetTree->RootWidget=Row;
 }
 void UHorseWeaponStashWidget::BindAccessComponent(UHorseWeaponAccessComponent* Access)
 {
