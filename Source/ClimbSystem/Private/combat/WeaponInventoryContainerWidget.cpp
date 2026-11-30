@@ -4,19 +4,10 @@
 #include "combat/CombatCharacterBase.h"
 #include "combat/CombatComponent.h"
 #include "combat/WeaponBase.h"
-#include "Components/ScrollBox.h"
 #include "Components/WrapBox.h"
 #include "Components/WrapBoxSlot.h"
-#include "Blueprint/WidgetTree.h"
 #include "Input/DragAndDrop.h"
 void UWeaponInventoryContainerWidget::NativeOnInitialized(){Super::NativeOnInitialized();}
-void UWeaponInventoryContainerWidget::BuildDefaultContainer()
-{
- if(!WidgetTree||WidgetTree->RootWidget)return;
- UScrollBox* Scroll=WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("InventoryScrollBox"));
- ItemsWrapBox=WidgetTree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass(),TEXT("ItemsWrapBox"));ItemsWrapBox->SetInnerSlotPadding(FVector2D(ItemSpacing,ItemSpacing));
- Scroll->AddChild(ItemsWrapBox);WidgetTree->RootWidget=Scroll;
-}
 void UWeaponInventoryContainerWidget::BindAccessComponent(UHorseWeaponAccessComponent* Access,bool bIsHorseStash)
 {
  if(AccessComponent)AccessComponent->OnWeaponAccessChanged.RemoveDynamic(this,&UWeaponInventoryContainerWidget::HandleAccessChanged);
