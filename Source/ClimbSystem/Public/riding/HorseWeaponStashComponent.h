@@ -2,24 +2,22 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "CombatTypes.h"
+#include "combat/CombatTypes.h"
 #include "Engine/StaticMesh.h"
 #include "HorseWeaponStashComponent.generated.h"
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHorseStashChanged);
+
 USTRUCT(BlueprintType)
 struct FHorseHolsterVisual
 {
  GENERATED_BODY()
- UPROPERTY(EditAnywhere, BlueprintReadOnly) EWeaponType WeaponType = EWeaponType::Sword;
- UPROPERTY(EditAnywhere, BlueprintReadOnly) TObjectPtr<UStaticMesh> Mesh = nullptr;
- UPROPERTY(EditAnywhere, BlueprintReadOnly) FName SocketName = NAME_None;
- UPROPERTY(EditAnywhere, BlueprintReadOnly) FTransform RelativeTransform = FTransform::Identity;
-protected:
- virtual void BeginPlay() override;
-private:
- UPROPERTY(Transient) TMap<EWeaponType, TObjectPtr<class UStaticMeshComponent>> HolsterComponents;
- void RefreshHolsterVisuals();
+ UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Horse|Stash|Holsters") EWeaponType WeaponType = EWeaponType::Sword;
+ UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Horse|Stash|Holsters") TObjectPtr<UStaticMesh> Mesh = nullptr;
+ UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Horse|Stash|Holsters") FName SocketName = NAME_None;
+ UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Horse|Stash|Holsters") FTransform RelativeTransform = FTransform::Identity;
 };
+
 UCLASS(ClassGroup=(Riding), meta=(BlueprintSpawnableComponent))
 class CLIMBSYSTEM_API UHorseWeaponStashComponent : public UActorComponent
 {
@@ -33,4 +31,9 @@ public:
  UFUNCTION(BlueprintCallable, Category="Horse|Stash") bool AddWeapon(EWeaponType Type);
  UFUNCTION(BlueprintCallable, Category="Horse|Stash") bool RemoveWeapon(EWeaponType Type);
  UFUNCTION(BlueprintPure, Category="Horse|Stash") bool ContainsWeapon(EWeaponType Type) const;
+protected:
+ virtual void BeginPlay() override;
+private:
+ UPROPERTY(Transient) TMap<EWeaponType, TObjectPtr<class UStaticMeshComponent>> HolsterComponents;
+ void RefreshHolsterVisuals();
 };
