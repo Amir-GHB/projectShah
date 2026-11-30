@@ -1,6 +1,7 @@
 // Copyright Epic Games / Modular Combat System. All Rights Reserved.
 
 #include "combat/CombatComponent.h"
+#include "riding/HorseWeaponAccessComponent.h"
 #include "combat/CombatCharacterBase.h"
 #include "riding/RidingComponent.h"
 #include "combat/CombatTargetingComponent.h"
@@ -114,6 +115,15 @@ void UCombatComponent::EquipWeapon(EWeaponType NewWeaponType)
 	}
 
 	if (NewWeaponType == CurrentWeaponType && IsValid(CurrentWeapon)) return;
+	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
+	{
+		if (Character->HorseWeaponAccessComponent
+			&& !Character->HorseWeaponAccessComponent->IsWeaponAvailable(NewWeaponType))
+		{
+			UE_LOG(LogTemp, Verbose, TEXT("[CombatComponent] Weapon type %d is not in the player's current inventory."), static_cast<int32>(NewWeaponType));
+			return;
+		}
+	}
 	if (!IsValid(GetWeapon(NewWeaponType)))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[CombatComponent] Requested weapon type %d is not spawned."), static_cast<int32>(NewWeaponType));
@@ -318,7 +328,10 @@ void UCombatComponent::SwitchToNextWeapon()
 	TArray<EWeaponType> ValidTypes;
 	for (EWeaponType Type : WeaponCycleOrder)
 	{
-		if (IsValid(GetWeapon(Type))) ValidTypes.Add(Type);
+		ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get());
+		const bool bAvailable = !Character || !Character->HorseWeaponAccessComponent
+			|| Character->HorseWeaponAccessComponent->IsWeaponAvailable(Type);
+		if (bAvailable && IsValid(GetWeapon(Type))) ValidTypes.Add(Type);
 	}
 	if (ValidTypes.IsEmpty()) return;
 
