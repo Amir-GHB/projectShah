@@ -9,7 +9,7 @@
 #include "Components/WrapBoxSlot.h"
 #include "Blueprint/WidgetTree.h"
 #include "Input/DragAndDrop.h"
-void UWeaponInventoryContainerWidget::NativeOnInitialized(){Super::NativeOnInitialized();BuildDefaultContainer();}
+void UWeaponInventoryContainerWidget::NativeOnInitialized(){Super::NativeOnInitialized();}
 void UWeaponInventoryContainerWidget::BuildDefaultContainer()
 {
  if(!WidgetTree||WidgetTree->RootWidget)return;
@@ -27,13 +27,13 @@ void UWeaponInventoryContainerWidget::BindAccessComponent(UHorseWeaponAccessComp
 void UWeaponInventoryContainerWidget::HandleAccessChanged(){RefreshItems();}
 void UWeaponInventoryContainerWidget::RefreshItems()
 {
- if(!ItemsWrapBox||!AccessComponent)return;
+ if(!ItemsWrapBox){UE_LOG(LogTemp,Warning,TEXT("Inventory container requires a Blueprint WrapBox named ItemsWrapBox"));return;}if(!AccessComponent)return;
  ItemsWrapBox->ClearChildren();const TArray<EWeaponType> Types=bHorseStash?AccessComponent->GetHorseWeapons():AccessComponent->GetAvailableWeapons();
  ACombatCharacterBase* Character=Cast<ACombatCharacterBase>(AccessComponent->GetOwner());
  for(EWeaponType Type:Types)
  {
-  TSubclassOf<UWeaponInventoryItemWidget> ClassToCreate=ItemWidgetClass?ItemWidgetClass:UWeaponInventoryItemWidget::StaticClass();
-  UWeaponInventoryItemWidget* Item=CreateWidget<UWeaponInventoryItemWidget>(GetOwningPlayer(),ClassToCreate);if(!Item)continue;
+  if(!ItemWidgetClass){UE_LOG(LogTemp,Warning,TEXT("Inventory container has no ItemWidgetClass assigned"));continue;}
+  UWeaponInventoryItemWidget* Item=CreateWidget<UWeaponInventoryItemWidget>(GetOwningPlayer(),ItemWidgetClass);if(!Item)continue;
   UTexture2D* Icon=nullptr;if(Character&&Character->CombatComponent)if(AWeaponBase* Weapon=Character->CombatComponent->GetWeapon(Type))Icon=Weapon->GetWeaponIcon();
   Item->SetWeapon(Type,Icon,bHorseStash);if(UWrapBoxSlot* Slot=ItemsWrapBox->AddChildToWrapBox(Item))Slot->SetPadding(FMargin(ItemSpacing*0.5f));
  }
