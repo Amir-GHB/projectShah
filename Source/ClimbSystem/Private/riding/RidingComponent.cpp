@@ -178,6 +178,7 @@ void URidingComponent::RequestDismount()
 
 	// Horse-stash weapons are temporary while mounted. Start the normal weapon-swap
 	// transaction back to a carried weapon (or rope) and require a second dismount input.
+	if (Character->HorseWeaponAccessComponent) Character->HorseWeaponAccessComponent->RefreshNearbyHorse();
 	if (Character->CombatComponent && Character->HorseWeaponAccessComponent
 		&& Character->HorseWeaponAccessComponent->IsHorseSourced(Character->CombatComponent->CurrentWeaponType))
 	{
@@ -394,6 +395,10 @@ void URidingComponent::HandleRiderDeath()
 		Character->CameraBoom->bDoCollisionTest = bWasCameraCollisionTestEnabled;
 
 	Horse->SetSprinting(false);
+	if (UHorseWeaponStashComponent* Stash = Horse->FindComponentByClass<UHorseWeaponStashComponent>())
+	{
+		for (EWeaponType Type : Stash->Weapons) Stash->SetWeaponDrawn(Type, false);
+	}
 	Horse->SetCurrentRider(nullptr);
 	Horse->SetRidingState(ERidingState::Unmounted);
 	if (UCharacterMovementComponent* HorseMovement = Horse->GetCharacterMovement())
