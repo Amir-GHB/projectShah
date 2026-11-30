@@ -441,11 +441,20 @@ void ACombatCharacterBase::SetWeaponWheelVisible(bool bVisible)
 
 void ACombatCharacterBase::OnWeaponWheelStarted(const FInputActionValue& Value)
 {
-	if (!IsLocallyControlled() || !WeaponWheelWidgetClass || !CombatComponent) return;
+	if (!WeaponWheelWidgetClass || !CombatComponent) return;
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC && RidingComponent && RidingComponent->IsMounted())
+	{
+		if (AHorseCharacter* Horse = RidingComponent->GetCurrentHorse())
+		{
+			PC = Cast<APlayerController>(Horse->GetController());
+		}
+	}
+	if (!PC || !PC->IsLocalController()) return;
+
 	if (!WeaponWheelWidget)
 	{
-		APlayerController* PC = Cast<APlayerController>(GetController());
-		if (!PC) return;
 		WeaponWheelWidget = CreateWidget<UWeaponWheelWidget>(PC, WeaponWheelWidgetClass);
 	}
 	if (WeaponWheelWidget)
