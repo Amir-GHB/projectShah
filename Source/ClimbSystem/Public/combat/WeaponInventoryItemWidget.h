@@ -29,7 +29,6 @@ protected:
  UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UImage> WeaponIconImage=nullptr;
  UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UTextBlock> WeaponNameText=nullptr;
  UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UButton> ItemButton=nullptr;
- UPROPERTY(EditDefaultsOnly,Category="Inventory|Item") FVector2D ItemSize=FVector2D(132.0f,76.0f);
 private:
  UPROPERTY(Transient) TObjectPtr<UTexture2D> CachedIcon=nullptr;
  EWeaponType WeaponType=EWeaponType::Sword;
