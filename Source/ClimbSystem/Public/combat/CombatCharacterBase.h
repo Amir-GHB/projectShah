@@ -93,6 +93,7 @@ public:
 	void EndAimCameraMode();
 
 	void ConfigureHorseInput(AHorseCharacter* Horse) const;
+	void SetWeaponWheelVisible(bool bVisible);
 
 	void SetPendingThrowable(AThrowableTreeActor* Throwable);
 	void AttachPendingThrowableToHand();
