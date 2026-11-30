@@ -22,8 +22,6 @@ class UMotionWarpingComponent;
 class URidingComponent;
 class UWeaponInventoryComponent;
 class UHorseWeaponAccessComponent;
-class UHorseWeaponStashWidget;
-class UPlayerInventoryWidget;
 class AHorseCharacter;
 class AThrowableTreeActor;
 struct FInputActionValue;
@@ -131,15 +129,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Inventory|Input")
 	TObjectPtr<UInputAction> PlayerInventoryAction = nullptr;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Inventory|UI")
-	TSubclassOf<UPlayerInventoryWidget> PlayerInventoryWidgetClass;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UPlayerInventoryWidget> PlayerInventoryWidget = nullptr;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Riding|Stash")
-	TSubclassOf<UHorseWeaponStashWidget> HorseStashWidgetClass;
-	UPROPERTY(Transient) TObjectPtr<UHorseWeaponStashWidget> HorseStashWidget = nullptr;
-
+	
 	UPROPERTY(Transient)
 	TObjectPtr<UWeaponWheelWidget> WeaponWheelWidget = nullptr;
 
@@ -147,6 +137,8 @@ protected:
 	TObjectPtr<UCombatPlayerHUDWidget> PlayerHUDWidget = nullptr;
 
 	void InitializePlayerHUD();
+	bool bInventoryOverlayOpen = false;
+	bool bHorseStashOverlayOpen = false;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
@@ -212,7 +204,6 @@ protected:
 	void OnWeaponWheelEnded(const FInputActionValue& Value);
 	void OnHorseStashInteract(const FInputActionValue& Value);
 	void OnPlayerInventoryTriggered(const FInputActionValue& Value);
-\tvoid OnPlayerInventoryTriggered(const FInputActionValue& Value);
 	void OnTargetLockTriggered(const FInputActionValue& Value);
 	void OnThrowNearbyActorTriggered(const FInputActionValue& Value);
 	void OnMountTriggered(const FInputActionValue& Value);
