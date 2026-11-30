@@ -303,6 +303,10 @@ void ACombatCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 		{
 			EnhancedInput->BindAction(NextWeaponAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnNextWeaponTriggered);
 		}
+		if (HorseStashInteractAction)
+		{
+			EnhancedInput->BindAction(HorseStashInteractAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnHorseStashInteract);
+		}
 		if (WeaponWheelAction)
 		{
 			EnhancedInput->BindAction(WeaponWheelAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnWeaponWheelStarted);
@@ -438,6 +442,25 @@ void ACombatCharacterBase::OnWeaponWheelStarted(const FInputActionValue& Value)
 void ACombatCharacterBase::OnWeaponWheelEnded(const FInputActionValue& Value)
 {
 	if (WeaponWheelWidget) WeaponWheelWidget->HideWheel();
+}
+
+void ACombatCharacterBase::OnHorseStashInteract(const FInputActionValue& Value)
+{
+	if (!HorseWeaponAccessComponent || !HorseStashWidgetClass || (RidingComponent && RidingComponent->IsMounted())) return;
+	if (!HorseWeaponAccessComponent->RefreshNearbyHorse()) return;
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC) return;
+	if (!HorseStashWidget) HorseStashWidget = CreateWidget<UHorseWeaponStashWidget>(PC, HorseStashWidgetClass);
+	if (HorseStashWidget)
+	{
+		HorseStashWidget->BindAccessComponent(HorseWeaponAccessComponent);
+		if (!HorseStashWidget->IsInViewport()) HorseStashWidget->AddToPlayerScreen(40);
+		PC->bShowMouseCursor = true;
+		FInputModeGameAndUI Mode;
+		Mode.SetWidgetToFocus(HorseStashWidget->TakeWidget());
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		PC->SetInputMode(Mode);
+	}
 }
 
 void ACombatCharacterBase::OnTargetLockTriggered(const FInputActionValue& Value)
