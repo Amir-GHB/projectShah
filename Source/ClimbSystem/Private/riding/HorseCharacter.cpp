@@ -100,6 +100,12 @@ void AHorseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 		Enhanced->BindAction(GuardAction, ETriggerEvent::Completed, this, &AHorseCharacter::OnGuardEnded);
 		Enhanced->BindAction(GuardAction, ETriggerEvent::Canceled, this, &AHorseCharacter::OnGuardEnded);
 	}
+	if (WeaponWheelAction)
+	{
+		Enhanced->BindAction(WeaponWheelAction, ETriggerEvent::Started, this, &AHorseCharacter::OnWeaponWheelStarted);
+		Enhanced->BindAction(WeaponWheelAction, ETriggerEvent::Completed, this, &AHorseCharacter::OnWeaponWheelEnded);
+		Enhanced->BindAction(WeaponWheelAction, ETriggerEvent::Canceled, this, &AHorseCharacter::OnWeaponWheelEnded);
+	}
 }
 
 bool AHorseCharacter::CanAcceptRider() const
@@ -146,7 +152,8 @@ void AHorseCharacter::SetRidingState(ERidingState NewState)
 
 void AHorseCharacter::SetRiderInputActions(UInputAction* Move, UInputAction* Look, UInputAction* Sprint,
 	UInputAction* Dismount, UInputAction* Attack, UInputAction* Aim, UInputAction* NextWeapon,
-	UInputAction* Guard, UInputAction* Parry, UInputAction* TargetLock, UInputAction* Hide)
+	UInputAction* Guard, UInputAction* Parry, UInputAction* TargetLock, UInputAction* Hide,
+	UInputAction* InWeaponWheel)
 {
 	MoveAction = Move;
 	LookAction = Look;
@@ -159,6 +166,7 @@ void AHorseCharacter::SetRiderInputActions(UInputAction* Move, UInputAction* Loo
 	ParryAction = Parry;
 	TargetLockAction = TargetLock;
 	HideAction = Hide;
+	WeaponWheelAction = InWeaponWheel;
 }
 
 void AHorseCharacter::SetSprinting(bool bEnable)
@@ -309,5 +317,21 @@ void AHorseCharacter::OnTargetLock(const FInputActionValue& Value)
 	{
 		if (UCombatTargetingComponent* Targeting = Rider->FindComponentByClass<UCombatTargetingComponent>())
 			Targeting->ToggleManualLock();
+	}
+}
+
+void AHorseCharacter::OnWeaponWheelStarted(const FInputActionValue& Value)
+{
+	if (ACombatCharacterBase* Rider = Cast<ACombatCharacterBase>(CurrentRider.Get()))
+	{
+		Rider->SetWeaponWheelVisible(true);
+	}
+}
+
+void AHorseCharacter::OnWeaponWheelEnded(const FInputActionValue& Value)
+{
+	if (ACombatCharacterBase* Rider = Cast<ACombatCharacterBase>(CurrentRider.Get()))
+	{
+		Rider->SetWeaponWheelVisible(false);
 	}
 }
