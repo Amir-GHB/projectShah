@@ -23,6 +23,7 @@ class URidingComponent;
 class UWeaponInventoryComponent;
 class UHorseWeaponAccessComponent;
 class UHorseWeaponStashWidget;
+class UPlayerInventoryWidget;
 class AHorseCharacter;
 class AThrowableTreeActor;
 struct FInputActionValue;
@@ -200,7 +201,7 @@ protected:
 	void OnNextWeaponTriggered(const FInputActionValue& Value);
 	void OnWeaponWheelStarted(const FInputActionValue& Value);
 	void OnWeaponWheelEnded(const FInputActionValue& Value);
-	void OnHorseStashInteract(const FInputActionValue& Value);
+	void OnHorseStashInteract(const FInputActionValue& Value);\n\tvoid OnPlayerInventoryTriggered(const FInputActionValue& Value);
 	void OnTargetLockTriggered(const FInputActionValue& Value);
 	void OnThrowNearbyActorTriggered(const FInputActionValue& Value);
 	void OnMountTriggered(const FInputActionValue& Value);
