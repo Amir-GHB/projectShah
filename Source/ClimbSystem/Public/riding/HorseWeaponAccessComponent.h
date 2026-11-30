@@ -33,5 +33,9 @@ protected:
 private:
  UWeaponInventoryComponent* GetInventory() const;
  UHorseWeaponStashComponent* GetStash() const;
+ UPROPERTY(Transient) TObjectPtr<UHorseWeaponStashComponent> BoundStashComponent=nullptr;
+ void BindStashEvents();
+ UFUNCTION() void HandleInventoryChanged();
+ UFUNCTION() void HandleStashChanged();
  void RebuildAvailability();
 };
