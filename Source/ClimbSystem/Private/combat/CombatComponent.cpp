@@ -322,7 +322,7 @@ void UCombatComponent::HandlePlayerInventoryChanged()
 {
 	ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get());
 	if (!Character || !Character->WeaponInventoryComponent) return;
-	for (const TPair<EWeaponType, TObjectPtr<AWeaponBase>>& Pair : SpawnedWeapons)
+	for (const auto& Pair : SpawnedWeapons)
 	{
 		AWeaponBase* Weapon = Pair.Value;
 		if (!IsValid(Weapon)) continue;
