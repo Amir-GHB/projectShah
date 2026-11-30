@@ -14,6 +14,9 @@ class UDamageHandlerComponent;
 class UImage;
 class UProgressBar;
 class UTextBlock;
+class UWidget;
+class UWeaponInventoryContainerWidget;
+class UHorseWeaponAccessComponent;
 
 /**
  * Lightweight player HUD: current health and the equipped weapon icon.
@@ -29,6 +32,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "HUD")
 	void BindToPlayer(ACombatCharacterBase* Character);
 
+	UFUNCTION(BlueprintCallable, Category = "Inventory|UI")
+	void BindInventoryAccess(UHorseWeaponAccessComponent* Access);
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory|UI")
+	void OpenPlayerInventory();
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory|UI")
+	void OpenHorseStash();
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory|UI")
+	void CloseInventoryOverlay();
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
@@ -42,8 +57,22 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> WeaponIcon = nullptr;
 
+	/** Designer-created overlay containing both inventory panels. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> InventoryOverlay = nullptr;
+
+	/** Designer-created player inventory container, inside the overlay. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWeaponInventoryContainerWidget> PlayerInventoryContainer = nullptr;
+
+	/** Designer-created horse stash container, inside the overlay. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWeaponInventoryContainerWidget> HorseStashContainer = nullptr;
+
 private:
 	TWeakObjectPtr<ACombatCharacterBase> BoundCharacter;
+	TWeakObjectPtr<UHorseWeaponAccessComponent> BoundInventoryAccess;
+	bool bInventoryOverlayOpen = false;
 	TWeakObjectPtr<UDamageHandlerComponent> BoundDamageHandler;
 	TWeakObjectPtr<UCombatComponent> BoundCombatComponent;
 
