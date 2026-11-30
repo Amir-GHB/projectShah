@@ -30,6 +30,15 @@ void UHorseWeaponStashWidget::BuildDefaultLayout()
 }
 void UHorseWeaponStashWidget::BindAccessComponent(UHorseWeaponAccessComponent* Access)
 {
- AccessComponent=Access;if(PlayerInventoryContainer)PlayerInventoryContainer->BindAccessComponent(Access,false);if(HorseStashContainer)HorseStashContainer->BindAccessComponent(Access,true);
+ AccessComponent=Access;if(PlayerInventoryContainer)PlayerInventoryContainer->BindAccessComponent(Access,false);if(HorseStashContainer)HorseStashContainer->BindAccessComponent(Access,true);RefreshView();
 }
+bool UHorseWeaponStashWidget::MovePlayerWeaponToHorse(EWeaponType Type)
+{
+ const bool bMoved=AccessComponent&&AccessComponent->TransferToHorse(Type);if(!bMoved)OnTransferRejected(Type);RefreshView();return bMoved;
+}
+bool UHorseWeaponStashWidget::MoveHorseWeaponToPlayer(EWeaponType Type)
+{
+ const bool bMoved=AccessComponent&&AccessComponent->TransferFromHorse(Type);if(!bMoved)OnTransferRejected(Type);RefreshView();return bMoved;
+}
+void UHorseWeaponStashWidget::RefreshView(){if(AccessComponent)OnStashDataChanged(AccessComponent->GetAvailableWeapons(),AccessComponent->GetHorseWeapons());}
 void UHorseWeaponStashWidget::CloseStash(){RemoveFromParent();if(APlayerController* PC=GetOwningPlayer()){PC->bShowMouseCursor=false;PC->SetInputMode(FInputModeGameOnly());}}
