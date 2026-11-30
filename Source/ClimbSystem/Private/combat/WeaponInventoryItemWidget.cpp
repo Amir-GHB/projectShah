@@ -1,5 +1,4 @@
 #include "combat/WeaponInventoryItemWidget.h"
-#include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/Image.h"
 #include "Components/SizeBox.h"
@@ -12,12 +11,13 @@ void UWeaponInventoryItemWidget::BuildDefaultVisual()
 {
  if(!WidgetTree||WidgetTree->RootWidget)return;
  USizeBox* SizeBox=WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(),TEXT("ItemSize"));SizeBox->SetWidthOverride(ItemSize.X);SizeBox->SetHeightOverride(ItemSize.Y);
- UButton* Button=WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("ItemButton"));
  UHorizontalBox* Row=WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(),TEXT("ItemRow"));
  UImage* Image=WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("WeaponIcon"));
  UTextBlock* Label=WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("WeaponName"));Label->SetAutoWrapText(true);
- Row->AddChildToHorizontalBox(Image);Row->AddChildToHorizontalBox(Label);Button->AddChild(Row);SizeBox->AddChild(Button);WidgetTree->RootWidget=SizeBox;
- ItemButton=Button;WeaponIconImage=Image;WeaponNameText=Label;
+ Row->AddChildToHorizontalBox(Image);Row->AddChildToHorizontalBox(Label);
+ Row->SetVisibility(ESlateVisibility::SelfHitTestInvisible);Image->SetVisibility(ESlateVisibility::SelfHitTestInvisible);Label->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+ SizeBox->SetContent(Row);WidgetTree->RootWidget=SizeBox;
+ WeaponIconImage=Image;WeaponNameText=Label;
 }
 FText UWeaponInventoryItemWidget::GetWeaponDisplayName(EWeaponType Type)
 {
@@ -25,7 +25,7 @@ FText UWeaponInventoryItemWidget::GetWeaponDisplayName(EWeaponType Type)
 }
 void UWeaponInventoryItemWidget::SetWeapon(EWeaponType Type,UTexture2D* Icon,bool bFromHorseStash)
 {
- WeaponType=Type;bHorseSource=bFromHorseStash;if(WeaponNameText)WeaponNameText->SetText(GetWeaponDisplayName(Type));
+ WeaponType=Type;bHorseSource=bFromHorseStash;CachedIcon=Icon;if(WeaponNameText)WeaponNameText->SetText(GetWeaponDisplayName(Type));
  if(WeaponIconImage){if(Icon){WeaponIconImage->SetBrushFromTexture(Icon,true);WeaponIconImage->SetVisibility(ESlateVisibility::Visible);}else WeaponIconImage->SetVisibility(ESlateVisibility::Collapsed);}
 }
 FReply UWeaponInventoryItemWidget::NativeOnMouseButtonDown(const FGeometry& Geometry,const FPointerEvent& Event)
@@ -36,5 +36,7 @@ FReply UWeaponInventoryItemWidget::NativeOnMouseButtonDown(const FGeometry& Geom
 void UWeaponInventoryItemWidget::NativeOnDragDetected(const FGeometry& Geometry,const FPointerEvent& Event,UDragDropOperation*& OutOperation)
 {
  Super::NativeOnDragDetected(Geometry,Event,OutOperation);
- UWeaponInventoryDragOperation* Drag=NewObject<UWeaponInventoryDragOperation>();Drag->WeaponType=WeaponType;Drag->bSourceHorseStash=bHorseSource;Drag->Pivot=EDragPivot::MouseDown;OutOperation=Drag;
+ UWeaponInventoryDragOperation* Drag=NewObject<UWeaponInventoryDragOperation>();Drag->WeaponType=WeaponType;Drag->bSourceHorseStash=bHorseSource;Drag->Pivot=EDragPivot::MouseDown;
+ UWeaponInventoryItemWidget* Preview=CreateWidget<UWeaponInventoryItemWidget>(GetOwningPlayer(),GetClass());if(Preview){Preview->SetWeapon(WeaponType,CachedIcon,bHorseSource);Drag->DefaultDragVisual=Preview;}
+ OutOperation=Drag;
 }
