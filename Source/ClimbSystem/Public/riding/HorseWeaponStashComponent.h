@@ -3,8 +3,21 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "CombatTypes.h"
+#include "Engine/StaticMesh.h"
 #include "HorseWeaponStashComponent.generated.h"
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHorseStashChanged);
+USTRUCT(BlueprintType)
+struct FHorseHolsterVisual
+{
+ GENERATED_BODY()
+ UPROPERTY(EditAnywhere, BlueprintReadOnly) EWeaponType WeaponType = EWeaponType::Sword;
+ UPROPERTY(EditAnywhere, BlueprintReadOnly) TObjectPtr<UStaticMesh> Mesh = nullptr;
+ UPROPERTY(EditAnywhere, BlueprintReadOnly) FName SocketName = NAME_None;
+ UPROPERTY(EditAnywhere, BlueprintReadOnly) FTransform RelativeTransform = FTransform::Identity;
+private:
+ UPROPERTY(Transient) TMap<EWeaponType, TObjectPtr<class UStaticMeshComponent>> HolsterComponents;
+ void RefreshHolsterVisuals();
+};
 UCLASS(ClassGroup=(Riding), meta=(BlueprintSpawnableComponent))
 class CLIMBSYSTEM_API UHorseWeaponStashComponent : public UActorComponent
 {
@@ -13,6 +26,8 @@ public:
  UHorseWeaponStashComponent();
  UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Horse|Stash") TArray<EWeaponType> Weapons;
  UPROPERTY(BlueprintAssignable, Category="Horse|Stash") FOnHorseStashChanged OnStashChanged;
+ UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Horse|Stash|Holsters") TArray<FHorseHolsterVisual> HolsterVisuals;
+ UFUNCTION(BlueprintCallable, Category="Horse|Stash|Holsters") void SetWeaponDrawn(EWeaponType Type, bool bDrawn);
  UFUNCTION(BlueprintCallable, Category="Horse|Stash") bool AddWeapon(EWeaponType Type);
  UFUNCTION(BlueprintCallable, Category="Horse|Stash") bool RemoveWeapon(EWeaponType Type);
  UFUNCTION(BlueprintPure, Category="Horse|Stash") bool ContainsWeapon(EWeaponType Type) const;
