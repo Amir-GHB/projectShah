@@ -211,7 +211,8 @@ protected:
 	void OnWeaponWheelStarted(const FInputActionValue& Value);
 	void OnWeaponWheelEnded(const FInputActionValue& Value);
 	void OnHorseStashInteract(const FInputActionValue& Value);
-	void OnPlayerInventoryTriggered(const FInputActionValue& Value);\n\tvoid OnPlayerInventoryTriggered(const FInputActionValue& Value);
+	void OnPlayerInventoryTriggered(const FInputActionValue& Value);
+\tvoid OnPlayerInventoryTriggered(const FInputActionValue& Value);
 	void OnTargetLockTriggered(const FInputActionValue& Value);
 	void OnThrowNearbyActorTriggered(const FInputActionValue& Value);
 	void OnMountTriggered(const FInputActionValue& Value);
