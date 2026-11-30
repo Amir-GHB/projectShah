@@ -19,7 +19,7 @@ bool UHorseWeaponAccessComponent::RefreshNearbyHorse(){
  for(TActorIterator<AHorseCharacter> It(GetWorld());It;++It){ AHorseCharacter* H=*It; if(!IsValid(H)||!H->FindComponentByClass<UHorseWeaponStashComponent>()) continue; const float D=(H->GetActorLocation()-C->GetActorLocation()).SizeSquared(); if(D<=BestSq){BestSq=D;Best=H;} }
  NearbyHorse=Best; RebuildAvailability(); return IsValid(Best);
 }
-bool UHorseWeaponAccessComponent::TransferToHorse(EWeaponType T){ if(!RefreshNearbyHorse()||IsMountedOnHorse()) return false; auto* I=GetInventory(); auto* S=GetStash(); if(!I||!S||!I->ContainsWeapon(T)||!S->AddWeapon(T)) return false; I->RemoveWeapon(T); RebuildAvailability(); return true; }
+bool UHorseWeaponAccessComponent::TransferToHorse(EWeaponType T){ if(!RefreshNearbyHorse()||IsMountedOnHorse()) return false; auto* I=GetInventory(); auto* S=GetStash(); auto* C=Cast<ACombatCharacterBase>(GetOwner()); if(!I||!S||!C||!I->ContainsWeapon(T)||(C->CombatComponent&&C->CombatComponent->CurrentWeaponType==T)) return false; if(!S->AddWeapon(T)) return false; I->RemoveWeapon(T); RebuildAvailability(); return true; }
 bool UHorseWeaponAccessComponent::TransferFromHorse(EWeaponType T){ if(!RefreshNearbyHorse()||IsMountedOnHorse()) return false; auto* I=GetInventory(); auto* S=GetStash(); if(!I||!S||!S->ContainsWeapon(T)||!I->CanAddWeapon(T)) return false; if(!I->AddWeapon(T)) return false; S->RemoveWeapon(T); RebuildAvailability(); return true; }
 void UHorseWeaponAccessComponent::SetActiveWeapon(EWeaponType T){ if(HorseSourcedWeaponTypes.Contains(T)) return; if(AvailableWeaponTypes.Contains(T)) return; }
 bool UHorseWeaponAccessComponent::IsHorseSourced(EWeaponType T) const { return IsMountedOnHorse()&&HorseSourcedWeaponTypes.Contains(T); }
