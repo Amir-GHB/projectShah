@@ -183,12 +183,27 @@ void URidingComponent::RequestDismount()
 	if (Character->CombatComponent && Character->HorseWeaponAccessComponent
 		&& Character->HorseWeaponAccessComponent->IsHorseSourced(Character->CombatComponent->CurrentWeaponType))
 	{
-		EWeaponType Fallback = EWeaponType::Rope;
-		if (Character->WeaponInventoryComponent && Character->WeaponInventoryComponent->Weapons.Num() > 0)
+		EWeaponType Fallback = EWeaponType::Unarmed;
+		bool bFoundFallback = false;
+		if (Character->WeaponInventoryComponent)
 		{
-			Fallback = Character->WeaponInventoryComponent->Weapons[0];
+			for (EWeaponType CarriedType : Character->WeaponInventoryComponent->Weapons)
+			{
+				if (IsValid(Character->CombatComponent->GetWeapon(CarriedType)))
+				{
+					Fallback = CarriedType;
+					bFoundFallback = true;
+					break;
+				}
+			}
 		}
-		Character->CombatComponent->EquipWeapon(Fallback);
+		if (!bFoundFallback && IsValid(Character->CombatComponent->GetWeapon(EWeaponType::Rope)))
+		{
+			Fallback = EWeaponType::Rope;
+			bFoundFallback = true;
+		}
+		if (bFoundFallback) Character->CombatComponent->EquipWeapon(Fallback);
+		else UE_LOG(LogTemp, Warning, TEXT("[Riding] Dismount blocked: no carried or rope weapon is available to replace the horse weapon."));
 		return;
 	}
 
