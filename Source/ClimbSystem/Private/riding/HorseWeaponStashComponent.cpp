@@ -7,7 +7,6 @@ UHorseWeaponStashComponent::UHorseWeaponStashComponent(){PrimaryComponentTick.bC
 void UHorseWeaponStashComponent::BeginPlay()
 {
  Super::BeginPlay();
- OnStashChanged.AddDynamic(this, &UHorseWeaponStashComponent::RefreshHolsterVisuals);
  RefreshHolsterVisuals();
 }
 void UHorseWeaponStashComponent::RefreshHolsterVisuals()
@@ -41,5 +40,5 @@ void UHorseWeaponStashComponent::SetWeaponDrawn(EWeaponType Type,bool bDrawn)
   Visual->SetVisibility(!bDrawn&&Weapons.Contains(Type),true);
 }
 bool UHorseWeaponStashComponent::ContainsWeapon(EWeaponType T) const{return Weapons.Contains(T);}
-bool UHorseWeaponStashComponent::AddWeapon(EWeaponType T){if(T==EWeaponType::Unarmed||T==EWeaponType::CustomWeapon||T==EWeaponType::Rope||ContainsWeapon(T))return false;Weapons.Add(T);OnStashChanged.Broadcast();return true;}
-bool UHorseWeaponStashComponent::RemoveWeapon(EWeaponType T){if(!Weapons.Remove(T))return false;OnStashChanged.Broadcast();return true;}
+bool UHorseWeaponStashComponent::AddWeapon(EWeaponType T){if(T==EWeaponType::Unarmed||T==EWeaponType::CustomWeapon||T==EWeaponType::Rope||ContainsWeapon(T))return false;Weapons.Add(T);RefreshHolsterVisuals();OnStashChanged.Broadcast();return true;}
+bool UHorseWeaponStashComponent::RemoveWeapon(EWeaponType T){if(!Weapons.Remove(T))return false;RefreshHolsterVisuals();OnStashChanged.Broadcast();return true;}
