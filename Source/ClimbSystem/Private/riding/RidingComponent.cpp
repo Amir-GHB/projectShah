@@ -6,6 +6,8 @@
 #include "combat/EnemyCharacter.h"
 #include "combat/CombatCharacterBase.h"
 #include "combat/CombatComponent.h"
+#include "riding/HorseWeaponAccessComponent.h"
+#include "combat/WeaponInventoryComponent.h"
 #include "combat/CombatAnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -173,6 +175,20 @@ void URidingComponent::RequestDismount()
 		&& Character->CombatComponent->CurrentCombatState != ECombatState::Recovering) return;
 	if (Character->CombatComponent
 		&& Character->CombatComponent->GetAnimationState().DefenseState != ECombatDefenseState::None) return;
+
+	// Horse-stash weapons are temporary while mounted. Start the normal weapon-swap
+	// transaction back to a carried weapon (or rope) and require a second dismount input.
+	if (Character->CombatComponent && Character->HorseWeaponAccessComponent
+		&& Character->HorseWeaponAccessComponent->IsHorseSourced(Character->CombatComponent->CurrentWeaponType))
+	{
+		EWeaponType Fallback = EWeaponType::Rope;
+		if (Character->WeaponInventoryComponent && Character->WeaponInventoryComponent->Weapons.Num() > 0)
+		{
+			Fallback = Character->WeaponInventoryComponent->Weapons[0];
+		}
+		Character->CombatComponent->EquipWeapon(Fallback);
+		return;
+	}
 
 	if (bIsHorseHiding) ResetHorseHiding();
 	const FTransform DismountTransform = Horse->GetDismountWorldTransform(PreferredDismountDirection);
