@@ -3,8 +3,7 @@
 #include "Blueprint/UserWidget.h"
 #include "combat/CombatTypes.h"
 #include "WeaponInventoryContainerWidget.generated.h"
-class UWrapBox;
-class UScrollBox;
+class UUniformGridPanel;
 class UWeaponInventoryAccessComponent;
 class UHorseWeaponAccessComponent;
 class UWeaponInventoryItemWidget;
@@ -25,9 +24,10 @@ public:
 protected:
  virtual void NativeOnInitialized() override;
  virtual bool NativeOnDrop(const FGeometry& Geometry,const FDragDropEvent& Event,UDragDropOperation* Operation) override;
- UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UWrapBox> ItemsWrapBox=nullptr;
+ UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UUniformGridPanel> ItemsGrid=nullptr;
  UPROPERTY(EditDefaultsOnly,Category="Inventory|Container") TSubclassOf<UWeaponInventoryItemWidget> ItemWidgetClass;
  UPROPERTY(EditDefaultsOnly,Category="Inventory|Container",meta=(ClampMin="0.0")) float ItemSpacing=8.0f;
+ static constexpr int32 GridColumnCount = 4;
 private:
  UPROPERTY(Transient) TObjectPtr<UHorseWeaponAccessComponent> AccessComponent=nullptr;
  bool bHorseStash=false;
