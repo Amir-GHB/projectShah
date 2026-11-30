@@ -107,6 +107,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Horse|Input")
 	TObjectPtr<UInputAction> HideAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Horse|Input")
+	TObjectPtr<UInputAction> WeaponWheelAction;
+
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Horse|Riding")
 	TObjectPtr<ACharacter> CurrentRider = nullptr;
 
@@ -136,7 +139,8 @@ public:
 
 	void SetRiderInputActions(UInputAction* Move, UInputAction* Look, UInputAction* Sprint,
 		UInputAction* Dismount, UInputAction* Attack, UInputAction* Aim, UInputAction* NextWeapon,
-		UInputAction* Guard, UInputAction* Parry, UInputAction* TargetLock, UInputAction* Hide);
+		UInputAction* Guard, UInputAction* Parry, UInputAction* TargetLock, UInputAction* Hide,
+		UInputAction* InWeaponWheel);
 
 	UFUNCTION(BlueprintPure, Category = "Horse|Movement")
 	float GetCurrentHorseSpeed() const;
@@ -158,6 +162,8 @@ protected:
 	void OnTargetLock(const FInputActionValue& Value);
 	void OnHideStarted(const FInputActionValue& Value);
 	void OnHideEnded(const FInputActionValue& Value);
+	void OnWeaponWheelStarted(const FInputActionValue& Value);
+	void OnWeaponWheelEnded(const FInputActionValue& Value);
 
 private:
 	TWeakObjectPtr<UCombatComponent> RiderCombatComponent;
