@@ -128,6 +128,14 @@ struct FCombatAnimationState
 	int32 Revision = 0;
 };
 
+/** Side selected for a mounted melee attack. */
+UENUM(BlueprintType)
+enum class EMountedAttackSide : uint8
+{
+	Left UMETA(DisplayName = "Left"),
+	Right UMETA(DisplayName = "Right")
+};
+
 /** Selects whether a weapon uses one sectioned montage or a montage per combo step. */
 UENUM(BlueprintType)
 enum class EAttackMontageMode : uint8
@@ -508,6 +516,20 @@ struct FWeaponConfig : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Animation|Mounted", meta = (EditCondition = "AttackMontageMode == EAttackMontageMode::IndividualAttackMontages"))
 	TArray<TObjectPtr<UAnimMontage>> MountedIndividualAttackMontages;
+
+	/** Side-specific mounted combo montages. If unset, the generic mounted montage is used. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Animation|Mounted", meta = (EditCondition = "AttackMontageMode == EAttackMontageMode::SingleComboMontage"))
+	TObjectPtr<UAnimMontage> MountedLeftAttackComboMontage = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Animation|Mounted", meta = (EditCondition = "AttackMontageMode == EAttackMontageMode::SingleComboMontage"))
+	TObjectPtr<UAnimMontage> MountedRightAttackComboMontage = nullptr;
+
+	/** Side-specific arrays use the same combo-step ordering as the on-foot array. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Animation|Mounted", meta = (EditCondition = "AttackMontageMode == EAttackMontageMode::IndividualAttackMontages"))
+	TArray<TObjectPtr<UAnimMontage>> MountedLeftIndividualAttackMontages;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Animation|Mounted", meta = (EditCondition = "AttackMontageMode == EAttackMontageMode::IndividualAttackMontages"))
+	TArray<TObjectPtr<UAnimMontage>> MountedRightIndividualAttackMontages;
 
 
 	/** Played when switching away from this weapon. */
