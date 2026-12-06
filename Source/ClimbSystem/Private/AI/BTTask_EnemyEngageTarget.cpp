@@ -148,7 +148,13 @@ void UBTTask_EnemyEngageTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint
 		}
 		return;
 	}
-	Memory.bMountedApproachActive = false;
+	if (Memory.bMountedApproachActive)
+	{
+		Controller->StopMovement();
+		Memory.bHasMoveGoal = false;
+		Memory.MountedMoveGoal = FVector::ZeroVector;
+		Memory.bMountedApproachActive = false;
+	}
 
 	float DesiredRange = Enemy->AttackRange;
 
