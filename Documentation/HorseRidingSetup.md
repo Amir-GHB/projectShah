@@ -108,3 +108,15 @@ Attack positioning/Motion Warping is deliberately disabled for mounted attacks b
 - Add `Attach Throwable To Hand` to the montage at the frame the hand should grab the object.
 - Add `Release Throwable` at the actual release frame. The existing forward-view enemy selection, physics launch, and impact damage then run from that notify.
 - The nearby-throw input now starts the montage instead of immediately launching the actor. The actor remains pending on the character between the two notifies.
+
+
+## Mounted melee attacks
+
+Mounted melee attacks select a side once when the attack begins. The combat component asks the rider's targeting component for the nearest living damageable actor within `MountedAttackTargetRange` of the horse, then classifies that actor using the horse's right vector. If no suitable target is found, the side is selected from the horse controller's look direction.
+
+Configure the equipped weapon's `FWeaponConfig` mounted animation fields:
+
+- **Single combo montage mode:** assign `MountedLeftAttackComboMontage` and `MountedRightAttackComboMontage`. Each montage should contain its own combo sections and the usual melee trace/combo-window notifies.
+- **Individual attack montage mode:** populate `MountedLeftIndividualAttackMontages` and `MountedRightIndividualAttackMontages` in matching combo-step order.
+
+Side-specific assignments take priority. If a side-specific montage or array is empty, the generic mounted montage fields are used; if those are also empty, the regular weapon montage configuration is the fallback. The selected side remains unchanged for the full combo, so target movement cannot switch the animation mid-swing. The existing weapon trace and damage pipeline is unchanged.
