@@ -160,10 +160,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Reactions")
 	TObjectPtr<UAnimMontage> DeathMontage = nullptr;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Reactions|Mounted")
+	/** Data-driven reactions used while this character is mounted. Exact filter matches outrank broad fallbacks. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Reactions|Mounted Rider")
+	TArray<FDamageReactionMontage> RiderHitReactions;
+
+	/** Data-driven death reactions used when the rider is knocked off the horse by a killing blow. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Reactions|Mounted Rider")
+	TArray<FDamageReactionMontage> RiderDeathReactions;
+
+	/** Legacy single-montage fallbacks. Used when no rider reaction entry matches. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Reactions|Mounted Rider")
 	TObjectPtr<UAnimMontage> MountedHitReactionMontage = nullptr;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Reactions|Mounted")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Reactions|Mounted Rider")
 	TObjectPtr<UAnimMontage> MountedDeathMontage = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Finishers")
