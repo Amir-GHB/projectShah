@@ -10,9 +10,26 @@
 #include "combat/DamageHandlerComponent.h"
 #include "combat/DamageReactionComponent.h"
 #include "combat/CombatComponent.h"
+#include "riding/HorseCharacter.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraComponent.h"
 #include "Kismet/GameplayStatics.h"
+
+namespace
+{
+	// The rider capsule is disabled while mounted, so some weapon traces can report
+	// the horse mesh as the hit actor even when the impact is visually on the rider.
+	static AActor* ResolveDamageTargetActor(AActor* HitActor)
+	{
+		AHorseCharacter* Horse = Cast<AHorseCharacter>(HitActor);
+		if (IsValid(Horse) && Horse->RidingState == ERidingState::Mounted
+			&& IsValid(Horse->CurrentRider))
+		{
+			return Horse->CurrentRider;
+		}
+		return HitActor;
+	}
+}
 
 AWeaponBase::AWeaponBase()
 {
@@ -282,10 +299,12 @@ void AWeaponBase::TickTrace()
 	// 3. Deduplicate and validate hits
 	for (const FHitResult& Hit : AllHitResults)
 	{
-		AActor* HitActor = Hit.GetActor();
-		if (CanDamageActor(HitActor) && !DamagedActorsThisSwing.Contains(HitActor))
+		AActor* DamageTargetActor = ResolveDamageTargetActor(Hit.GetActor());
+		if (CanDamageActor(DamageTargetActor) && !DamagedActorsThisSwing.Contains(DamageTargetActor))
 		{
-			DamagedActorsThisSwing.Add(HitActor);
+			// Deduplicate by the actual damage receiver, not the horse mesh that may
+			// have produced the collision hit for a mounted rider.
+			DamagedActorsThisSwing.Add(DamageTargetActor);
 			ProcessHit(Hit);
 		}
 	}
@@ -392,7 +411,7 @@ bool AWeaponBase::CanDamageActor(const AActor* TargetActor) const
 
 void AWeaponBase::ProcessHit(const FHitResult& HitResult)
 {
-	AActor* TargetActor = HitResult.GetActor();
+	AActor* TargetActor = ResolveDamageTargetActor(HitResult.GetActor());
 	if (!TargetActor || !OwningCharacter.IsValid()) return;
 
 	// Build the complete damage payload before resolving defense. Critical hits must be
