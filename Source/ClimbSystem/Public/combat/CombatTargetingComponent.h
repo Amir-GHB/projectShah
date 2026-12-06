@@ -47,6 +47,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Targeting")
 	bool IsAttackFocusActive() const { return bAttackFocusActive; }
 
+	/** Returns the nearest living damageable actor within a mounted melee radius around the horse. */
+	AActor* FindNearestMountedAttackTarget(AActor* MountActor, float MaxRange) const;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Targeting", meta = (ClampMin = "100.0"))
 	float MaxFocusRange = 700.0f;
 
