@@ -510,7 +510,7 @@ void UCombatComponent::HandleAICombatAttack(bool bHeavyAttack, UAnimMontage* Ove
 	const TArray<TObjectPtr<UAnimMontage>>& AttackMontages = GetConfiguredIndividualAttackMontages(Config);
 	UAnimMontage* ComboMontage = GetConfiguredAttackComboMontage(Config);
 	int32 AttackCount = 0;
-	if (!IsValid(AIOverrideMontage) && Config.AttackMontageMode == EAttackMontageMode::IndividualAttackMontages)
+	if (Config.AttackMontageMode == EAttackMontageMode::IndividualAttackMontages)
 	{
 		AttackCount = AttackMontages.Num();
 	}
@@ -782,7 +782,7 @@ bool UCombatComponent::StartNewCombo()
 	bTransitionCommittedForWindow = false;
 	ClearInputBuffer();
 
-	if (Config.AttackMontageMode == EAttackMontageMode::IndividualAttackMontages)
+	if (!IsValid(AIOverrideMontage) && Config.AttackMontageMode == EAttackMontageMode::IndividualAttackMontages)
 	{
 		const TArray<TObjectPtr<UAnimMontage>>& AttackMontages = GetConfiguredIndividualAttackMontages(Config);
 		const int32 StartingAttackIndex = AttackMontages.IsValidIndex(RequestedIndex)
