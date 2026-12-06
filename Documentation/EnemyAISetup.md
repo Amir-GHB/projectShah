@@ -65,6 +65,10 @@ The enemy auto-possesses `AEnemyAIController` when placed or spawned. If no Beha
 
 Use a child of `AEnemyCharacter`, configure its melee weapon class and default weapon, and use `BT_Enemy`. The engage task closes to `AttackRange`, faces the target, and calls `PerformAICombatAction`. Combo chaining still uses the authored `UCombatComponent` combo-window event and transition notifies.
 
+When the player is mounted, melee enemies with a configured mounted-target montage approach the nearer side of the horse and wait until they are within the mounted attack range before attacking. Archers and mages do not use this side-approach behavior.
+
+For each melee weapon Blueprint/DataTable row, assign **Mounted Target Attack Montage** in the weapon configuration. This is one dedicated montage for attacking a mounted rider, independent of the weapon's normal combo montage mode. It still runs through `UCombatComponent`, so keep the usual weapon trace and damage notifies in the montage. The Behavior Tree task exposes **Mounted Target Side Offset** (default 190) and **Mounted Target Attack Range** (default 165) for approach tuning. If the field is empty, the AI falls back to its existing combat behavior.
+
 ### Mage
 
 Use a child of `AMagicEnemyCharacter`. Configure `MagicProjectileClass`, `MagicAttackMontage`, projectile config, spawn socket/offset, cooldown, and preferred-distance multiplier. If a montage is assigned, retain the native **Release Magic Projectile** notify at the exact release frame. The engage task maintains the mage's preferred range and honors its post-shot relocation flag. Projectile release remains target-directed and montage-notify driven.
@@ -98,6 +102,7 @@ Keep external decision systems outside combat implementation. Perception provide
 - Targets remain player-controlled Pawns only; faction/team filtering and squad coordination are not included.
 - One target is tracked at a time. No cover system, squad tactics, or alert propagation is included.
 - Bow AI requires an equipped bow, valid projectile class, compatible draw/release montages, and a valid arrow spawn socket (or the existing fallback).
+- Melee mounted-target attacks require a `MountedTargetAttackMontage` on each weapon that should use the side-approach behavior; archers and mages are excluded.
 - Mage and bow spacing are derived from `AttackRange` multiplied by their archetype-specific distance setting.
 - No Behavior Tree/Blackboard `.uasset` files are committed by this source change. Create the two assets in the editor as described above and assign `BehaviorTreeAsset`.
 - Source changes have not been compiled or exercised in Unreal Editor in this environment. Build in UE 5.8, then validate melee combo windows, mage release notify/relocation, bow draw/release/cancel, perception loss/investigation, patrol interruption/resume, and death interruption.
