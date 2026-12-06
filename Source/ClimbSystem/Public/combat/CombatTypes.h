@@ -531,6 +531,10 @@ struct FWeaponConfig : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Animation|Mounted", meta = (EditCondition = "AttackMontageMode == EAttackMontageMode::IndividualAttackMontages"))
 	TArray<TObjectPtr<UAnimMontage>> MountedRightIndividualAttackMontages;
 
+	/** Single attack montage used by melee AI when attacking a mounted rider. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Animation|Mounted Target")
+	TObjectPtr<UAnimMontage> MountedTargetAttackMontage = nullptr;
+
 
 	/** Played when switching away from this weapon. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Animation")
