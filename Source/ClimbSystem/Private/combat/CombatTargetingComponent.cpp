@@ -7,6 +7,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
+#include "Engine/OverlapResult.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 
@@ -150,6 +151,37 @@ bool UCombatTargetingComponent::HasLineOfSight(const AActor* Candidate) const
 		Hit, ViewLocation, TargetLocation, ECC_Visibility, Params);
 
 	return !bHit || Hit.GetActor() == Candidate;
+}
+
+AActor* UCombatTargetingComponent::FindNearestMountedAttackTarget(AActor* MountActor, float MaxRange) const
+{
+	if (!IsValid(MountActor) || !GetWorld() || MaxRange <= 0.0f) return nullptr;
+
+	FCollisionObjectQueryParams ObjectTypes;
+	ObjectTypes.AddObjectTypesToQuery(ECC_Pawn);
+	ObjectTypes.AddObjectTypesToQuery(ECC_WorldDynamic);
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(MountedAttackCandidates), false, MountActor);
+	if (OwningCharacter.IsValid()) QueryParams.AddIgnoredActor(OwningCharacter.Get());
+
+	TArray<FOverlapResult> Overlaps;
+	GetWorld()->OverlapMultiByObjectType(
+		Overlaps, MountActor->GetActorLocation(), FQuat::Identity, ObjectTypes,
+		FCollisionShape::MakeSphere(MaxRange), QueryParams);
+
+	AActor* BestTarget = nullptr;
+	float BestDistanceSquared = FMath::Square(MaxRange);
+	TSet<TWeakObjectPtr<AActor>> Considered;
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Candidate = Overlap.GetActor();
+		if (!IsValidTarget(Candidate) || Considered.Contains(Candidate)) continue;
+		Considered.Add(Candidate);
+		const float DistanceSquared = FVector::DistSquared(MountActor->GetActorLocation(), Candidate->GetActorLocation());
+		if (DistanceSquared > BestDistanceSquared) continue;
+		BestDistanceSquared = DistanceSquared;
+		BestTarget = Candidate;
+	}
+	return BestTarget;
 }
 
 AActor* UCombatTargetingComponent::FindBestTarget() const
