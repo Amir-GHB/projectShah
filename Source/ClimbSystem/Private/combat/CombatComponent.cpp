@@ -476,6 +476,7 @@ void UCombatComponent::HandleAttackInput()
 
 	if (CurrentCombatState == ECombatState::Idle || CurrentCombatState == ECombatState::Recovering)
 	{
+		if (IsOwnerMounted()) ActiveMountedAttackSide = ResolveMountedAttackSide();
 		LastAttackInputTimestamp = World->GetTimeSeconds();
 		bHasBufferedAttackInput = true;
 		const bool bAttackStarted = StartNewCombo();
@@ -1839,14 +1840,52 @@ bool UCombatComponent::IsOwnerMounted() const
 
 UAnimMontage* UCombatComponent::GetConfiguredAttackComboMontage(const FWeaponConfig& Config) const
 {
-	if (IsOwnerMounted() && IsValid(Config.MountedAttackComboMontage)) return Config.MountedAttackComboMontage;
+	if (IsOwnerMounted())
+	{
+		UAnimMontage* SideMontage = ActiveMountedAttackSide == EMountedAttackSide::Left
+			? Config.MountedLeftAttackComboMontage.Get() : Config.MountedRightAttackComboMontage.Get();
+		if (IsValid(SideMontage)) return SideMontage;
+		if (IsValid(Config.MountedAttackComboMontage)) return Config.MountedAttackComboMontage;
+	}
 	return Config.AttackComboMontage;
 }
 
 const TArray<TObjectPtr<UAnimMontage>>& UCombatComponent::GetConfiguredIndividualAttackMontages(const FWeaponConfig& Config) const
 {
-	if (IsOwnerMounted() && !Config.MountedIndividualAttackMontages.IsEmpty()) return Config.MountedIndividualAttackMontages;
+	if (IsOwnerMounted())
+	{
+		const TArray<TObjectPtr<UAnimMontage>>& SideMontages = ActiveMountedAttackSide == EMountedAttackSide::Left
+			? Config.MountedLeftIndividualAttackMontages : Config.MountedRightIndividualAttackMontages;
+		if (!SideMontages.IsEmpty()) return SideMontages;
+		if (!Config.MountedIndividualAttackMontages.IsEmpty()) return Config.MountedIndividualAttackMontages;
+	}
 	return Config.IndividualAttackMontages;
+}
+
+EMountedAttackSide UCombatComponent::ResolveMountedAttackSide() const
+{
+	const ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get());
+	const AHorseCharacter* Horse = Character && Character->RidingComponent
+		? Character->RidingComponent->GetCurrentHorse() : nullptr;
+	if (!IsValid(Horse)) return EMountedAttackSide::Right;
+
+	if (const UCombatTargetingComponent* Targeting = Character->FindComponentByClass<UCombatTargetingComponent>())
+	{
+		if (AActor* Target = Targeting->FindNearestMountedAttackTarget(const_cast<AHorseCharacter*>(Horse), MountedAttackTargetRange))
+		{
+			const FVector ToTarget = Target->GetActorLocation() - Horse->GetActorLocation();
+			const float SideDot = FVector::DotProduct(ToTarget, Horse->GetActorRightVector());
+			if (!FMath::IsNearlyZero(SideDot, 5.0f))
+				return SideDot < 0.0f ? EMountedAttackSide::Left : EMountedAttackSide::Right;
+		}
+	}
+
+	// No useful target (or one directly ahead/behind): follow the rider's current look direction.
+	const AController* Controller = Horse->GetController();
+	const FRotator LookRotation = Controller ? Controller->GetControlRotation() : Horse->GetActorRotation();
+	const FVector LookDirection = FRotationMatrix(FRotator(0.0f, LookRotation.Yaw, 0.0f)).GetUnitAxis(EAxis::X);
+	return FVector::DotProduct(LookDirection, Horse->GetActorRightVector()) < 0.0f
+		? EMountedAttackSide::Left : EMountedAttackSide::Right;
 }
 
 void UCombatComponent::ClearInputBuffer()
