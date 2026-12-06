@@ -354,6 +354,7 @@ protected:
 	void ClearInputBuffer();
 	bool IsInputBufferValid() const;
 	bool IsOwnerMounted() const;
+	EMountedAttackSide ResolveMountedAttackSide() const;
 	UAnimMontage* GetConfiguredAttackComboMontage(const FWeaponConfig& Config) const;
 	const TArray<TObjectPtr<UAnimMontage>>& GetConfiguredIndividualAttackMontages(const FWeaponConfig& Config) const;
 };
