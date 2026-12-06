@@ -581,10 +581,20 @@ void UDamageReactionComponent::HandleDeath(AActor* KillerActor)
 	}
 	bDeathHandled = true;
 
+	// Capture the mounted state before HandleRiderDeath detaches the rider and
+	// changes RidingState to Falling. Death reaction selection must use the state
+	// at the moment the killing blow was handled, not the post-transition state.
+	bool bDiedWhileMounted = false;
 	if (AActor* OwnerActor = GetOwner())
 	{
 		if (URidingComponent* Riding = OwnerActor->FindComponentByClass<URidingComponent>())
-			Riding->HandleRiderDeath();
+		{
+			bDiedWhileMounted = Riding->IsMounted();
+			if (bDiedWhileMounted)
+			{
+				Riding->HandleRiderDeath();
+			}
+		}
 	}
 
 	if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
@@ -601,24 +611,16 @@ void UDamageReactionComponent::HandleDeath(AActor* KillerActor)
 	}
 
 	UAnimMontage* SelectedDeathMontage = FindBestReaction(DeathReactions, DeathDamageInfo);
-	if (AActor* OwnerActor = GetOwner())
+	if (bDiedWhileMounted)
 	{
-		if (URidingComponent* Riding = OwnerActor->FindComponentByClass<URidingComponent>())
+		UAnimMontage* RiderDeathMontage = FindBestReaction(RiderDeathReactions, DeathDamageInfo);
+		if (IsValid(RiderDeathMontage))
 		{
-			// HandleRiderDeath transitions a mounted rider to Falling before the death
-			// montage is selected, so this state identifies a death caused while mounted.
-			if (Riding->RidingState == ERidingState::Falling)
-			{
-				UAnimMontage* RiderDeathMontage = FindBestReaction(RiderDeathReactions, DeathDamageInfo);
-				if (IsValid(RiderDeathMontage))
-				{
-					SelectedDeathMontage = RiderDeathMontage;
-				}
-				else if (IsValid(MountedDeathMontage))
-				{
-					SelectedDeathMontage = MountedDeathMontage;
-				}
-			}
+			SelectedDeathMontage = RiderDeathMontage;
+		}
+		else if (IsValid(MountedDeathMontage))
+		{
+			SelectedDeathMontage = MountedDeathMontage;
 		}
 	}
 	UAnimMontage* FinalDeathMontage;
