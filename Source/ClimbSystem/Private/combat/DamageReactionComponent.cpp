@@ -347,7 +347,18 @@ void UDamageReactionComponent::HandleDamageTaken(
 	{
 		if (URidingComponent* Riding = OwnerActor->FindComponentByClass<URidingComponent>())
 		{
-			if (Riding->IsMounted() && IsValid(MountedHitReactionMontage)) HitMontage = MountedHitReactionMontage;
+			if (Riding->IsMounted())
+			{
+				UAnimMontage* RiderMontage = FindBestReaction(RiderHitReactions, DamageInfo);
+				if (IsValid(RiderMontage))
+				{
+					HitMontage = RiderMontage;
+				}
+				else if (IsValid(MountedHitReactionMontage))
+				{
+					HitMontage = MountedHitReactionMontage;
+				}
+			}
 		}
 	}
 	PlayReaction(HitMontage, HitReactionBlendOutTime);
@@ -594,8 +605,20 @@ void UDamageReactionComponent::HandleDeath(AActor* KillerActor)
 	{
 		if (URidingComponent* Riding = OwnerActor->FindComponentByClass<URidingComponent>())
 		{
-			if (Riding->RidingState == ERidingState::Falling && IsValid(MountedDeathMontage))
-				SelectedDeathMontage = MountedDeathMontage;
+			// HandleRiderDeath transitions a mounted rider to Falling before the death
+			// montage is selected, so this state identifies a death caused while mounted.
+			if (Riding->RidingState == ERidingState::Falling)
+			{
+				UAnimMontage* RiderDeathMontage = FindBestReaction(RiderDeathReactions, DeathDamageInfo);
+				if (IsValid(RiderDeathMontage))
+				{
+					SelectedDeathMontage = RiderDeathMontage;
+				}
+				else if (IsValid(MountedDeathMontage))
+				{
+					SelectedDeathMontage = MountedDeathMontage;
+				}
+			}
 		}
 	}
 	UAnimMontage* FinalDeathMontage;
