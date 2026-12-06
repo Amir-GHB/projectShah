@@ -61,6 +61,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Buffer", meta = (ClampMin = "0.05", ClampMax = "1.0"))
 	float InputBufferDuration = 0.35f;
 
+	/** Search radius around the horse when choosing a mounted melee attack side. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Mounted", meta = (ClampMin = "0.0"))
+	float MountedAttackTargetRange = 450.0f;
+
+	/** Side selected for the currently starting mounted combo. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Combat|Mounted")
+	EMountedAttackSide ActiveMountedAttackSide = EMountedAttackSide::Right;
+
 	UFUNCTION(BlueprintCallable, Category = "Combat|Weapons")
 	void EquipWeapon(EWeaponType NewWeaponType);
 
