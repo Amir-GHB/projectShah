@@ -14,6 +14,12 @@ public:
 	FName TargetActorKey = TEXT("TargetActor");
 	UPROPERTY(EditAnywhere, Category = "Combat", meta = (ClampMin = "50.0"))
 	float MoveUpdateDistance = 180.0f;
+	/** Lateral offset from the horse center used to approach a mounted rider. */
+	UPROPERTY(EditAnywhere, Category = "Mounted Target", meta = (ClampMin = "50.0"))
+	float MountedTargetSideOffset = 190.0f;
+	/** Distance from the selected horse-side attack point required before attacking. */
+	UPROPERTY(EditAnywhere, Category = "Mounted Target", meta = (ClampMin = "50.0"))
+	float MountedTargetAttackRange = 165.0f;
 	virtual uint16 GetInstanceMemorySize() const override;
 protected:
 	virtual EBTNodeResult::Type ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory) override;
@@ -29,5 +35,7 @@ private:
 		bool bStrafeMoveIssued = false;
 		bool bHasMoveGoal = false;
 		bool bRelocationIssued = false;
+		bool bMountedApproachActive = false;
+		FVector MountedMoveGoal = FVector::ZeroVector;
 	};
 };
