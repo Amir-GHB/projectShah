@@ -96,7 +96,7 @@ public:
 	ERopeActionState GetRopeActionState() const { return RopeActionState; }
 
 	/** Selects a configured light/heavy attack profile for enemy AI before starting the combo. */
-	void HandleAICombatAttack(bool bHeavyAttack);
+	void HandleAICombatAttack(bool bHeavyAttack, UAnimMontage* OverrideMontage = nullptr);
 
 	/** Completes a held ranged attack and releases its projectile. */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Ranged")
@@ -272,6 +272,8 @@ protected:
 	TWeakObjectPtr<AWeaponBase> ActiveAttackWeapon = nullptr;
 
 	int32 RequestedAIStartingAttackIndex = INDEX_NONE;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimMontage> RequestedAIOverrideAttackMontage = nullptr;
 	uint64 CurrentAttackToken = 0;
 	uint64 ActiveAttackToken = 0;
 	bool bIsStoppingAttack = false;
