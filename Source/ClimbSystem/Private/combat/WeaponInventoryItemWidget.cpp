@@ -21,7 +21,11 @@ FReply UWeaponInventoryItemWidget::NativeOnMouseButtonDown(const FGeometry& Geom
 void UWeaponInventoryItemWidget::NativeOnDragDetected(const FGeometry& Geometry,const FPointerEvent& Event,UDragDropOperation*& OutOperation)
 {
  Super::NativeOnDragDetected(Geometry,Event,OutOperation);
- UWeaponInventoryDragOperation* Drag=NewObject<UWeaponInventoryDragOperation>();Drag->WeaponType=WeaponType;Drag->bSourceHorseStash=bHorseSource;Drag->Pivot=EDragPivot::MouseDown;
- UWeaponInventoryItemWidget* Preview=CreateWidget<UWeaponInventoryItemWidget>(GetOwningPlayer(),GetClass());if(Preview){Preview->SetWeapon(WeaponType,CachedIcon,bHorseSource);Drag->DefaultDragVisual=Preview;}
+ UWeaponInventoryDragOperation* Drag=NewObject<UWeaponInventoryDragOperation>();
+ Drag->WeaponType=WeaponType;Drag->bSourceHorseStash=bHorseSource;
+ Drag->Pivot=EDragPivot::MouseDown;
+ UWeaponInventoryItemWidget* Preview=CreateWidget<UWeaponInventoryItemWidget>(GetOwningPlayer(),GetClass());
+ if(Preview){Preview->SetWeapon(WeaponType,CachedIcon,bHorseSource);
+  Drag->DefaultDragVisual=Preview;}
  OutOperation=Drag;
 }

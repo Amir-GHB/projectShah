@@ -28,11 +28,11 @@ void UWeaponInventoryContainerWidget::RefreshItems()
   UTexture2D* Icon=nullptr;if(Character&&Character->CombatComponent)if(AWeaponBase* Weapon=Character->CombatComponent->GetWeapon(Type))Icon=Weapon->GetWeaponIcon();
   Item->SetWeapon(Type,Icon,bHorseStash);
   const int32 ItemIndex = ItemsGrid->GetChildrenCount();
-  if(UUniformGridSlot* Slot=ItemsGrid->AddChildToUniformGrid(Item,ItemIndex/GridColumnCount,ItemIndex%GridColumnCount))
+  if(UUniformGridSlot* ItemSlot=ItemsGrid->AddChildToUniformGrid(Item,ItemIndex/GridColumnCount,ItemIndex%GridColumnCount))
   {
-   Slot->SetPadding(FMargin(ItemSpacing*0.5f));
-   Slot->SetHorizontalAlignment(HAlign_Center);
-   Slot->SetVerticalAlignment(VAlign_Center);
+   //ItemSlot->SetPadding(FMargin(ItemSpacing*0.5f));
+   ItemSlot->SetHorizontalAlignment(HAlign_Center);
+   ItemSlot->SetVerticalAlignment(VAlign_Center);
   }
  }
 }

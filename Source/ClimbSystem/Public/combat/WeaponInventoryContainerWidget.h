@@ -8,7 +8,7 @@ class UWeaponInventoryAccessComponent;
 class UHorseWeaponAccessComponent;
 class UWeaponInventoryItemWidget;
 class UDragDropOperation;
-struct FDragDropEvent;
+class FDragDropEvent;
 
 UCLASS(Blueprintable)
 class CLIMBSYSTEM_API UWeaponInventoryContainerWidget : public UUserWidget
