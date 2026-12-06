@@ -798,9 +798,9 @@ bool UCombatComponent::StartNewCombo()
 	}
 
 	UAnimMontage* Montage = IsValid(AIOverrideMontage) ? AIOverrideMontage : GetConfiguredAttackComboMontage(Config);
-	if (!IsValid(Montage) || Montage->CompositeSections.IsEmpty())
+	if (!IsValid(Montage) || (!IsValid(AIOverrideMontage) && Montage->CompositeSections.IsEmpty()))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[CombatComponent] Single-montage mode requires a montage with sections."));
+		UE_LOG(LogTemp, Warning, TEXT("[CombatComponent] Single-montage mode requires a valid montage."));
 		ActiveAttackWeapon.Reset();
 		return false;
 	}
@@ -811,11 +811,12 @@ bool UCombatComponent::StartNewCombo()
 	if (!Anim) return false;
 	ActiveAttackMontage = Montage;
 	ActiveAttackToken = ++CurrentAttackToken;
-	TotalSectionsInMontage = Montage->CompositeSections.Num();
+	TotalSectionsInMontage = FMath::Max(1, Montage->CompositeSections.Num());
 	ActiveSectionIndex = StartingSectionIndex;
 	ActiveAttackIndex = StartingSectionIndex;
 	ActiveAttackWeapon->SetActiveAttackIndex(StartingSectionIndex);
-	const FName FirstSection = Montage->GetSectionName(StartingSectionIndex);
+	const FName FirstSection = Montage->CompositeSections.IsValidIndex(StartingSectionIndex)
+		? Montage->GetSectionName(StartingSectionIndex) : NAME_None;
 	if (AWeapon_Rope* Rope = Cast<AWeapon_Rope>(ActiveAttackWeapon.Get()))
 	{
 		Rope->BeginSwing();
@@ -834,11 +835,15 @@ bool UCombatComponent::StartNewCombo()
 	FOnMontageBlendingOutStarted BlendDelegate;
 	BlendDelegate.BindUObject(this, &UCombatComponent::OnMontageInstanceBlendingOut, Token);
 	Anim->Montage_SetBlendingOutDelegate(BlendDelegate, Montage);
-	Anim->Montage_JumpToSection(FirstSection, Montage);
-	Anim->Montage_SetNextSection(FirstSection, NAME_None, Montage);
+	if (!FirstSection.IsNone())
+	{
+		Anim->Montage_JumpToSection(FirstSection, Montage);
+		Anim->Montage_SetNextSection(FirstSection, NAME_None, Montage);
+	}
 	SetCombatState(ECombatState::Attacking);
 	BeginAttackPositioning();
-	OnComboSectionChanged.Broadcast(StartingSectionIndex, FirstSection);
+	OnComboSectionChanged.Broadcast(StartingSectionIndex,
+		FirstSection.IsNone() ? FName(TEXT("MountedTargetAttack")) : FirstSection);
 	return true;
 }
 
