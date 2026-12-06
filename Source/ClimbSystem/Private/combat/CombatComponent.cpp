@@ -11,6 +11,7 @@
 #include "combat/CombatPositioningComponent.h"
 #include "combat/DamageHandlerComponent.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/Controller.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Engine/World.h"
@@ -1865,13 +1866,13 @@ const TArray<TObjectPtr<UAnimMontage>>& UCombatComponent::GetConfiguredIndividua
 EMountedAttackSide UCombatComponent::ResolveMountedAttackSide() const
 {
 	const ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get());
-	const AHorseCharacter* Horse = Character && Character->RidingComponent
+	AHorseCharacter* Horse = Character && Character->RidingComponent
 		? Character->RidingComponent->GetCurrentHorse() : nullptr;
 	if (!IsValid(Horse)) return EMountedAttackSide::Right;
 
 	if (const UCombatTargetingComponent* Targeting = Character->FindComponentByClass<UCombatTargetingComponent>())
 	{
-		if (AActor* Target = Targeting->FindNearestMountedAttackTarget(const_cast<AHorseCharacter*>(Horse), MountedAttackTargetRange))
+		if (AActor* Target = Targeting->FindNearestMountedAttackTarget(Horse, MountedAttackTargetRange))
 		{
 			const FVector ToTarget = Target->GetActorLocation() - Horse->GetActorLocation();
 			const float SideDot = FVector::DotProduct(ToTarget, Horse->GetActorRightVector());
