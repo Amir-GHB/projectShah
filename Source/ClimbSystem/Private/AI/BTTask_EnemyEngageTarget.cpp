@@ -6,6 +6,10 @@
 #include "combat/CombatComponent.h"
 #include "combat/CombatPositioningComponent.h"
 #include "combat/DamageHandlerComponent.h"
+#include "combat/WeaponBase.h"
+#include "riding/RidingComponent.h"
+#include "riding/HorseCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "NavigationSystem.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -77,6 +81,74 @@ void UBTTask_EnemyEngageTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint
 	{
 		GuardEnemy->UpdateDefensiveCombat(Target);
 	}
+
+	// Melee enemies use a dedicated approach point beside the horse when the player is mounted.
+	// Archers and mages deliberately retain their existing ranged-combat behavior.
+	const bool bIsRangedArchetype = Cast<ABowEnemyCharacter>(Enemy) || Cast<AMagicEnemyCharacter>(Enemy);
+	const URidingComponent* TargetRiding = Target->FindComponentByClass<URidingComponent>();
+	AHorseCharacter* TargetHorse = TargetRiding && TargetRiding->IsMounted()
+		? TargetRiding->GetCurrentHorse() : nullptr;
+	UAnimMontage* MountedTargetMontage = nullptr;
+	if (!bIsRangedArchetype && Enemy->CombatComponent
+		&& Enemy->CombatComponent->CurrentWeaponType != EWeaponType::Bow
+		&& IsValid(Enemy->CombatComponent->CurrentWeapon))
+	{
+		MountedTargetMontage = Enemy->CombatComponent->CurrentWeapon->GetConfig().MountedTargetAttackMontage;
+	}
+
+	if (IsValid(TargetHorse) && IsValid(MountedTargetMontage))
+	{
+		Controller->SetFocus(Target);
+		if (UCharacterMovementComponent* Movement = Enemy->GetCharacterMovement())
+			Movement->MaxWalkSpeed = Enemy->PursuitWalkSpeed;
+
+		const FVector HorseRight = TargetHorse->GetActorRightVector();
+		const FVector HorseLocation = TargetHorse->GetActorLocation();
+		const FVector LeftPoint = HorseLocation - HorseRight * MountedTargetSideOffset;
+		const FVector RightPoint = HorseLocation + HorseRight * MountedTargetSideOffset;
+		const FVector EnemyLocation = Enemy->GetActorLocation();
+		const FVector MountedAttackPoint = FVector::DistSquared2D(EnemyLocation, LeftPoint)
+			<= FVector::DistSquared2D(EnemyLocation, RightPoint) ? LeftPoint : RightPoint;
+		const float SideDistance = FVector::Dist2D(EnemyLocation, MountedAttackPoint);
+		const FVector ToRider = Target->GetActorLocation() - EnemyLocation;
+		if (!ToRider.IsNearlyZero())
+		{
+			const FRotator DesiredRotation(0.0f, ToRider.Rotation().Yaw, 0.0f);
+			Enemy->SetActorRotation(FMath::RInterpTo(Enemy->GetActorRotation(), DesiredRotation, DeltaSeconds, 8.0f));
+		}
+
+		Memory.bMountedApproachActive = true;
+		if (SideDistance > MountedTargetAttackRange)
+		{
+			if (FVector::DistSquared2D(Memory.MountedMoveGoal, MountedAttackPoint) > FMath::Square(MoveUpdateDistance)
+				|| Controller->GetMoveStatus() == EPathFollowingStatus::Idle)
+			{
+				Controller->MoveToLocation(MountedAttackPoint, FMath::Max(35.0f, MountedTargetAttackRange * 0.35f),
+					true, true, true);
+				Memory.MountedMoveGoal = MountedAttackPoint;
+			}
+			return;
+		}
+
+		Controller->StopMovement();
+		Memory.bHasMoveGoal = false;
+		Memory.AttackCooldown = FMath::Max(0.0f, Memory.AttackCooldown - DeltaSeconds);
+		if (Memory.AttackCooldown <= 0.0f && !Enemy->HasPendingAICombatAction()
+			&& Enemy->CombatComponent->CurrentCombatState == ECombatState::Idle)
+		{
+			const bool bGuardCanAttack = !Cast<AGuardEnemyCharacter>(Enemy)
+				|| Enemy->CombatComponent->IsRiposteWindowActive();
+			if (bGuardCanAttack && Enemy->TryAcquireAttackSlot(Target))
+			{
+				Enemy->CombatComponent->HandleAICombatAttack(false, MountedTargetMontage);
+				if (Enemy->CombatComponent->CurrentCombatState == ECombatState::Idle)
+					Enemy->ReleaseAICombatSlot();
+			}
+			Memory.AttackCooldown = FMath::Max(0.05f, Enemy->AttackRetryInterval);
+		}
+		return;
+	}
+	Memory.bMountedApproachActive = false;
 
 	float DesiredRange = Enemy->AttackRange;
 
