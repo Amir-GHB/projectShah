@@ -495,15 +495,22 @@ void UCombatComponent::HandleAttackInput()
 }
 
 
-void UCombatComponent::HandleAICombatAttack(bool bHeavyAttack)
+void UCombatComponent::HandleAICombatAttack(bool bHeavyAttack, UAnimMontage* OverrideMontage)
 {
 	if (!IsValid(CurrentWeapon)) return;
+	if (IsValid(OverrideMontage))
+	{
+		RequestedAIOverrideAttackMontage = OverrideMontage;
+		HandleAttackInput();
+		RequestedAIOverrideAttackMontage = nullptr;
+		return;
+	}
 
 	const FWeaponConfig& Config = CurrentWeapon->GetConfig();
 	const TArray<TObjectPtr<UAnimMontage>>& AttackMontages = GetConfiguredIndividualAttackMontages(Config);
 	UAnimMontage* ComboMontage = GetConfiguredAttackComboMontage(Config);
 	int32 AttackCount = 0;
-	if (Config.AttackMontageMode == EAttackMontageMode::IndividualAttackMontages)
+	if (!IsValid(AIOverrideMontage) && Config.AttackMontageMode == EAttackMontageMode::IndividualAttackMontages)
 	{
 		AttackCount = AttackMontages.Num();
 	}
@@ -764,6 +771,8 @@ bool UCombatComponent::StartNewCombo()
 	const FWeaponConfig& Config = CurrentWeapon->GetConfig();
 	const int32 RequestedIndex = RequestedAIStartingAttackIndex;
 	RequestedAIStartingAttackIndex = INDEX_NONE;
+	UAnimMontage* AIOverrideMontage = RequestedAIOverrideAttackMontage;
+	RequestedAIOverrideAttackMontage = nullptr;
 	StopActiveAttack(true, true, 0.1f);
 	ActiveAttackWeapon = CurrentWeapon;
 	PendingAttackIndex = INDEX_NONE;
@@ -788,7 +797,7 @@ bool UCombatComponent::StartNewCombo()
 		return PlayIndividualAttack(StartingAttackIndex);
 	}
 
-	UAnimMontage* Montage = GetConfiguredAttackComboMontage(Config);
+	UAnimMontage* Montage = IsValid(AIOverrideMontage) ? AIOverrideMontage : GetConfiguredAttackComboMontage(Config);
 	if (!IsValid(Montage) || Montage->CompositeSections.IsEmpty())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[CombatComponent] Single-montage mode requires a montage with sections."));
