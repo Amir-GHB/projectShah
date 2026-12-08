@@ -13,6 +13,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "combat/CombatProjectile.h"
@@ -50,6 +52,12 @@ AEnemyCharacter::AEnemyCharacter()
 void AEnemyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	if (USkeletalMeshComponent* CharMesh = GetMesh())
+	{
+		DefaultMeshCollisionProfile = CharMesh->GetCollisionProfileName();
+		DefaultMeshRelativeLocation = CharMesh->GetRelativeLocation();
+		DefaultMeshRelativeRotation = CharMesh->GetRelativeRotation();
+	}
 	if (CombatComponent)
 	{
 		CombatComponent->OnAttackEnded.AddDynamic(this, &AEnemyCharacter::HandleAICombatAttackEnded);
@@ -71,6 +79,12 @@ void AEnemyCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	if (RopeRagdollPhase == ERopeRagdollPhase::Recovering)
+	{
+		UpdateRopeRecovery();
+		return;
+	}
+
 	if (!bIsBeingRopePulled)
 	{
 		SetActorTickEnabled(false);
@@ -84,27 +98,69 @@ void AEnemyCharacter::Tick(float DeltaSeconds)
 		return;
 	}
 
+	const bool bRagdoll = RopeRagdollPhase == ERopeRagdollPhase::Ragdolling;
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	if (bRagdoll)
+	{
+		UpdateRopeRagdollDrive(DeltaSeconds);
+		if (Now - RopeRagdollStartTime >= RopeRagdollMaxDuration)
+		{
+			EndRopePull();
+			return;
+		}
+	}
+
+	// The capsule is always swept toward the puller. For a ragdoll it is only
+	// the tow point that the limp body is steered toward.
 	const FVector ToPuller = Puller->GetActorLocation() - GetActorLocation();
 	const FVector Direction = ToPuller.GetSafeNormal2D();
 	const float Distance = ToPuller.Size2D();
+
+	bool bTowFinished = false;
 	if (Distance <= RopePullStopDistance || Direction.IsNearlyZero())
+	{
+		bTowFinished = true;
+	}
+	else
+	{
+		const float MoveDistance = FMath::Min(
+			FMath::Max(0.0f, RopePullSpeed) * DeltaSeconds,
+			Distance - RopePullStopDistance);
+		const FRotator FacingRotation(0.0f, Direction.Rotation().Yaw, 0.0f);
+		SetActorRotation(FacingRotation);
+
+		FHitResult MoveHit;
+		AddActorWorldOffset(Direction * MoveDistance, true, &MoveHit, ETeleportType::None);
+
+		const float RemainingDistance = FVector::Dist2D(GetActorLocation(), Puller->GetActorLocation());
+		if (RemainingDistance <= RopePullStopDistance + 2.0f
+			|| (MoveHit.IsValidBlockingHit() && RemainingDistance > RopePullStopDistance + 10.0f))
+		{
+			bTowFinished = true;
+		}
+	}
+
+	if (!bTowFinished)
+	{
+		return;
+	}
+
+	if (!bRagdoll)
 	{
 		EndRopePull();
 		return;
 	}
 
-	const float MoveDistance = FMath::Min(
-		FMath::Max(0.0f, RopePullSpeed) * DeltaSeconds,
-		Distance - RopePullStopDistance);
-	const FRotator FacingRotation(0.0f, Direction.Rotation().Yaw, 0.0f);
-	SetActorRotation(FacingRotation);
-
-	FHitResult MoveHit;
-	AddActorWorldOffset(Direction * MoveDistance, true, &MoveHit, ETeleportType::None);
-
-	const float RemainingDistance = FVector::Dist2D(GetActorLocation(), Puller->GetActorLocation());
-	if (RemainingDistance <= RopePullStopDistance + 2.0f
-		|| (MoveHit.IsValidBlockingHit() && RemainingDistance > RopePullStopDistance + 10.0f))
+	// The tow point has stopped. Keep pulling until the body itself has
+	// arrived, or give up if it is stuck behind geometry.
+	if (!bRopeTowArrived)
+	{
+		bRopeTowArrived = true;
+		RopeTowArrivedTime = Now;
+	}
+	const float BodyDistance = FVector::Dist2D(GetRopeAttachLocation(), Puller->GetActorLocation());
+	if (BodyDistance <= RopePullStopDistance + RopeRagdollArriveTolerance
+		|| Now - RopeTowArrivedTime >= RopeRagdollSettleTimeout)
 	{
 		EndRopePull();
 	}
@@ -113,6 +169,7 @@ void AEnemyCharacter::Tick(float DeltaSeconds)
 bool AEnemyCharacter::BeginRopePull(AActor* Puller, float PullSpeed, float StopDistance)
 {
 	if (!IsValid(Puller) || Puller == this || bIsBeingRopePulled
+		|| RopeRagdollPhase != ERopeRagdollPhase::None
 		|| bIsInDamageReaction || (DamageHandlerComponent && DamageHandlerComponent->bIsDead))
 	{
 		return false;
@@ -175,6 +232,12 @@ bool AEnemyCharacter::BeginRopePull(AActor* Puller, float PullSpeed, float StopD
 		GetMesh()->bPauseAnims = true;
 	}
 
+	bRopeTowArrived = false;
+	if (bUseRopeRagdoll && BeginRopeRagdoll(Puller))
+	{
+		RopePullSpeed *= FMath::Max(0.1f, RopeRagdollPullSpeedScale);
+	}
+
 	bIsBeingRopePulled = true;
 	SetActorTickEnabled(true);
 	return true;
@@ -190,6 +253,20 @@ void AEnemyCharacter::EndRopePull()
 	bIsBeingRopePulled = false;
 	RopePuller.Reset();
 	const bool bDiedDuringPull = DamageHandlerComponent && DamageHandlerComponent->bIsDead;
+
+	if (RopeRagdollPhase == ERopeRagdollPhase::Ragdolling)
+	{
+		if (!bDiedDuringPull)
+		{
+			// Hand over to the recovery: it restores movement, then the
+			// get-up montage finishes and the AI resumes. Nothing below runs.
+			BeginRopeRecovery();
+			return;
+		}
+
+		// Died while limp: simply stay a ragdoll.
+		RopeRagdollPhase = ERopeRagdollPhase::None;
+	}
 
 	if (GetMesh())
 	{
@@ -222,6 +299,8 @@ void AEnemyCharacter::EndRopePull()
 
 void AEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// Being destroyed mid-pull: do not start a get-up on the way out.
+	RopeRagdollPhase = ERopeRagdollPhase::None;
 	EndRopePull();
 	CancelPendingAICombatAction();
 	ReleaseAICombatSlot();
@@ -579,4 +658,254 @@ float AEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Damage
 	}
 	DamageHandlerComponent->ApplyDamage(DamageCauser, this, DamageInfo, HitResult);
 	return ActualDamage;
+}
+
+
+// =====================================================================
+// Rope ragdoll
+// =====================================================================
+
+FVector AEnemyCharacter::GetRopeBoneLocation(FName BoneName, const FVector& Fallback) const
+{
+	const USkeletalMeshComponent* CharMesh = GetMesh();
+	if (IsValid(CharMesh) && !BoneName.IsNone() && CharMesh->DoesSocketExist(BoneName))
+	{
+		return CharMesh->GetSocketLocation(BoneName);
+	}
+	return Fallback;
+}
+
+FVector AEnemyCharacter::GetRopeAttachLocation() const
+{
+	if (RopeRagdollPhase == ERopeRagdollPhase::Ragdolling)
+	{
+		const USkeletalMeshComponent* CharMesh = GetMesh();
+		if (IsValid(CharMesh) && CharMesh->DoesSocketExist(RopeRagdollAttachBone))
+		{
+			return CharMesh->GetSocketLocation(RopeRagdollAttachBone);
+		}
+	}
+
+	const float HalfHeight = GetCapsuleComponent()
+		? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
+	return GetActorLocation() + FVector(0.0f, 0.0f, HalfHeight * 0.35f);
+}
+
+bool AEnemyCharacter::BeginRopeRagdoll(AActor* Puller)
+{
+	USkeletalMeshComponent* CharMesh = GetMesh();
+	if (!IsValid(CharMesh) || !CharMesh->GetPhysicsAsset())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Enemy] %s has no physics asset; rope pull falls back to the animation-free pull."), *GetName());
+		return false;
+	}
+	if (!CharMesh->DoesSocketExist(RopeRagdollAttachBone))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Enemy] %s has no bone '%s'; rope pull falls back to the animation-free pull."),
+			*GetName(), *RopeRagdollAttachBone.ToString());
+		return false;
+	}
+
+	// Anims were paused by BeginRopePull, so the ragdoll starts from exactly
+	// the pose the enemy was caught in.
+	CharMesh->SetCollisionProfileName(RopeRagdollCollisionProfile);
+	CharMesh->SetAllBodiesSimulatePhysics(true);
+	CharMesh->SetSimulatePhysics(true);
+	CharMesh->WakeAllRigidBodies();
+
+	const FVector ToPuller = IsValid(Puller)
+		? (Puller->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+	CharMesh->SetAllPhysicsLinearVelocity(ToPuller * (RopePullSpeed * RopeRagdollInitialYank), false);
+
+	RopeRagdollPhase = ERopeRagdollPhase::Ragdolling;
+	RopeRagdollStartTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	RopeTowLastLocation = GetActorLocation();
+	return true;
+}
+
+void AEnemyCharacter::UpdateRopeRagdollDrive(float DeltaSeconds)
+{
+	USkeletalMeshComponent* CharMesh = GetMesh();
+	if (!IsValid(CharMesh) || DeltaSeconds <= SMALL_NUMBER)
+	{
+		return;
+	}
+
+	// The capsule is the tow point. Steer the rope bone to it; the other bodies
+	// are dragged along by their joints, so the limbs trail naturally.
+	const FVector TowLocation = GetActorLocation();
+	const FVector TowVelocity = (TowLocation - RopeTowLastLocation) / DeltaSeconds;
+	RopeTowLastLocation = TowLocation;
+
+	const FVector BoneLocation = CharMesh->GetSocketLocation(RopeRagdollAttachBone);
+	const FVector BoneVelocity = CharMesh->GetPhysicsLinearVelocity(RopeRagdollAttachBone);
+
+	FVector Desired = TowVelocity + (TowLocation - BoneLocation) * RopeRagdollPullGain;
+	Desired = Desired.GetClampedToMaxSize2D(RopeRagdollMaxSpeed);
+	Desired.Z = BoneVelocity.Z; // gravity and ground contact decide the height
+	CharMesh->SetPhysicsLinearVelocity(Desired, false, RopeRagdollAttachBone);
+}
+
+void AEnemyCharacter::BeginRopeRecovery()
+{
+	USkeletalMeshComponent* CharMesh = GetMesh();
+	UCapsuleComponent* Capsule = GetCapsuleComponent();
+	if (!IsValid(CharMesh) || !IsValid(Capsule))
+	{
+		RopeRagdollPhase = ERopeRagdollPhase::None;
+		SetActorTickEnabled(false);
+		return;
+	}
+
+	// ---- Which way is the body lying? ----
+	const FVector PelvisLocation = GetRopeBoneLocation(RopeRagdollPelvisBone, CharMesh->GetComponentLocation());
+	const FVector HeadLocation = GetRopeBoneLocation(RopeRagdollHeadBone, PelvisLocation + FVector::UpVector * 60.0f);
+	const FVector LeftArmLocation = GetRopeBoneLocation(RopeRagdollLeftArmBone, PelvisLocation - FVector::RightVector * 20.0f);
+	const FVector RightArmLocation = GetRopeBoneLocation(RopeRagdollRightArmBone, PelvisLocation + FVector::RightVector * 20.0f);
+
+	const FVector SpineUp = (HeadLocation - PelvisLocation).GetSafeNormal();
+	const FVector BodyRight = (RightArmLocation - LeftArmLocation).GetSafeNormal();
+	// Upright: right (Y) x up (Z) = forward (X), so this is the direction the belly faces.
+	const FVector BellyDirection = FVector::CrossProduct(BodyRight, SpineUp).GetSafeNormal();
+	const bool bFaceUp = BellyDirection.Z > 0.0f;
+
+	// Face down: stand up facing the way the head points.
+	// Face up: sit up facing the way the feet point.
+	FVector FacingDirection = (HeadLocation - PelvisLocation).GetSafeNormal2D();
+	if (FacingDirection.IsNearlyZero())
+	{
+		FacingDirection = BellyDirection.GetSafeNormal2D();
+	}
+	else if (bFaceUp)
+	{
+		FacingDirection = -FacingDirection;
+	}
+	const float GetUpYaw = (FacingDirection.IsNearlyZero() ? GetActorRotation().Yaw : FacingDirection.Rotation().Yaw)
+		+ RopeGetUpYawOffset;
+
+	UE_LOG(LogTemp, Log, TEXT("[Enemy] %s rope ragdoll ended: %s (belly.z=%.2f)."),
+		*GetName(), bFaceUp ? TEXT("face up") : TEXT("face down"), BellyDirection.Z);
+
+	// ---- Where does the capsule go? Under the pelvis, on the floor. ----
+	FVector NewLocation = PelvisLocation;
+	{
+		FHitResult Floor;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(RopeRagdollGround), false, this);
+		if (GetWorld() && GetWorld()->LineTraceSingleByChannel(
+			Floor, PelvisLocation + FVector::UpVector * 80.0f, PelvisLocation - FVector::UpVector * 300.0f,
+			ECC_Visibility, Params))
+		{
+			NewLocation = Floor.ImpactPoint + FVector::UpVector * (Capsule->GetScaledCapsuleHalfHeight() + 2.0f);
+		}
+	}
+
+	// ---- Save the ragdoll pose, then hand the mesh back to the capsule. ----
+	if (UAnimInstance* Anim = CharMesh->GetAnimInstance())
+	{
+		Anim->SavePoseSnapshot(RopeRagdollSnapshotName);
+	}
+
+	CharMesh->SetAllBodiesSimulatePhysics(false);
+	CharMesh->SetSimulatePhysics(false);
+	CharMesh->SetCollisionProfileName(DefaultMeshCollisionProfile);
+	CharMesh->AttachToComponent(Capsule, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	CharMesh->SetRelativeLocationAndRotation(DefaultMeshRelativeLocation, DefaultMeshRelativeRotation);
+	SetActorLocationAndRotation(NewLocation, FRotator(0.0f, GetUpYaw, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);
+
+	CharMesh->bPauseAnims = bPreviousRopePullPauseAnims;
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->SetMovementMode(PreviousRopePullMovementMode, PreviousRopePullCustomMovementMode);
+		Movement->MaxWalkSpeed = PreviousRopePullWalkSpeed;
+	}
+
+	// ---- Get up. The AI stays paused until the montage is over. ----
+	RopeRagdollPhase = ERopeRagdollPhase::Recovering;
+	RopeRecoveryStartTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	RopeRagdollSnapshotBlend = 1.0f;
+	ActiveRopeGetUpMontage.Reset();
+
+	UAnimMontage* GetUpMontage = bFaceUp ? RopeGetUpFromBackMontage.Get() : RopeGetUpFromFrontMontage.Get();
+	if (!IsValid(GetUpMontage))
+	{
+		GetUpMontage = bFaceUp ? RopeGetUpFromFrontMontage.Get() : RopeGetUpFromBackMontage.Get();
+	}
+	if (UAnimInstance* Anim = CharMesh->GetAnimInstance())
+	{
+		if (IsValid(GetUpMontage) && Anim->Montage_Play(GetUpMontage) > 0.0f)
+		{
+			ActiveRopeGetUpMontage = GetUpMontage;
+			FOnMontageEnded EndDelegate;
+			EndDelegate.BindUObject(this, &AEnemyCharacter::OnRopeGetUpMontageEnded);
+			Anim->Montage_SetEndDelegate(EndDelegate, GetUpMontage);
+		}
+	}
+	if (!ActiveRopeGetUpMontage.IsValid())
+	{
+		UE_LOG(LogTemp, Verbose, TEXT("[Enemy] %s has no get-up montage; recovering without one."), *GetName());
+	}
+
+	SetActorTickEnabled(true);
+}
+
+void AEnemyCharacter::UpdateRopeRecovery()
+{
+	if (DamageHandlerComponent && DamageHandlerComponent->bIsDead)
+	{
+		FinishRopeRecovery(false);
+		return;
+	}
+
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	const float Elapsed = Now - RopeRecoveryStartTime;
+	RopeRagdollSnapshotBlend = 1.0f - FMath::Clamp(
+		Elapsed / FMath::Max(0.01f, RopeGetUpSnapshotBlendTime), 0.0f, 1.0f);
+
+	// Without a montage there is nothing to wait for once the blend is done.
+	if (!ActiveRopeGetUpMontage.IsValid() && Elapsed >= RopeGetUpSnapshotBlendTime)
+	{
+		FinishRopeRecovery(true);
+	}
+}
+
+void AEnemyCharacter::OnRopeGetUpMontageEnded(UAnimMontage* Montage, bool bInterrupted)
+{
+	(void)bInterrupted;
+	if (RopeRagdollPhase == ERopeRagdollPhase::Recovering && Montage == ActiveRopeGetUpMontage.Get())
+	{
+		// Also reached when a hit reaction interrupts the get-up. The AI then resumes
+		// and the reaction plays on top of it.
+		FinishRopeRecovery(true);
+	}
+}
+
+void AEnemyCharacter::FinishRopeRecovery(bool bResumeAI)
+{
+	if (RopeRagdollPhase != ERopeRagdollPhase::Recovering)
+	{
+		return;
+	}
+
+	RopeRagdollPhase = ERopeRagdollPhase::None;
+	RopeRagdollSnapshotBlend = 0.0f;
+	ActiveRopeGetUpMontage.Reset();
+
+	const bool bDead = DamageHandlerComponent && DamageHandlerComponent->bIsDead;
+	if (bResumeAI && !bDead && !bWasRopePullBrainPaused)
+	{
+		if (AEnemyAIController* AIController = Cast<AEnemyAIController>(GetController()))
+		{
+			if (UBrainComponent* Brain = AIController->GetBrainComponent())
+			{
+				Brain->ResumeLogic(TEXT("Rope get-up finished"));
+			}
+		}
+	}
+	bWasRopePullBrainPaused = false;
+
+	if (!bIsBeingRopePulled)
+	{
+		SetActorTickEnabled(false);
+	}
 }

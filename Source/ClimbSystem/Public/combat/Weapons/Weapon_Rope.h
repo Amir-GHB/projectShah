@@ -17,6 +17,11 @@ class AEnemyCharacter;
 /**
  * Code-driven thrown rope weapon. The hand is a fixed simulation anchor while
  * a Verlet particle chain is paid out, thrown and simulated under gravity.
+ *
+ * While the weapon is in hand two purely visual ropes are shown:
+ *  - a slack rope between the right (anchor) hand and the left hand, and
+ *  - the swing rope, which dangles from the right hand when idle and blends
+ *    into the overhead orbit while aiming, and back again afterwards.
  */
 UCLASS(Blueprintable, ClassGroup=(Combat))
 class CLIMBSYSTEM_API AWeapon_Rope : public AWeaponBase
@@ -69,9 +74,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Visual")
 	TObjectPtr<UStaticMesh> HookMesh = nullptr;
 
-	/** Number of rope sections shown during the ready/overhead swing. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "1", ClampMax = "6"))
-	int32 SwingVisualSegmentCount = 3;
+	/** Number of rope sections used for the held rope (dangling and overhead swing). More sections hang more naturally. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "2", ClampMax = "6"))
+	int32 SwingVisualSegmentCount = 5;
 
 	/** Radius of the hook's horizontal orbit around the hand, in centimeters. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Visual", meta = (ClampMin = "10.0"))
@@ -132,6 +137,54 @@ public:
 	/** Legacy serialized gravity setting; unused by the current analytic swing visual. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Swing Physics", meta = (ClampMin = "0.0", ClampMax = "2.0", DeprecatedProperty, DeprecationMessage = "Unused legacy setting; the current analytic swing visual does not simulate hook gravity."))
 	float SwingHookGravityScale = 0.2f;
+
+	// ------------------------------------------------------------------
+	// Held rope visuals (rope in hand and equipped)
+	// ------------------------------------------------------------------
+
+	/** Show the decorative slack rope between the right (anchor) hand and the left hand. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual")
+	bool bShowHandRope = true;
+
+	/** Bone or socket on the character mesh that the left end of the hand rope is attached to. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual")
+	FName LeftHandSocketName = FName("hand_l");
+
+	/** Offset from the left hand bone/socket, in that bone's local space. Use it to place the rope inside the palm. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual")
+	FVector LeftHandRopeOffset = FVector::ZeroVector;
+
+	/** Number of sections of the hand-to-hand rope. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual", meta = (ClampMin = "2", ClampMax = "8"))
+	int32 HandRopeSegmentCount = 6;
+
+	/** Thickness of the hand-to-hand rope relative to the main rope mesh. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual", meta = (ClampMin = "0.1", ClampMax = "2.0"))
+	float HandRopeThicknessScale = 1.0f;
+
+	/** Extra rope length as a fraction of the distance between the hands. The rope extends and retracts with the hands; this is the sag it keeps. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual", meta = (ClampMin = "0.0", ClampMax = "0.5"))
+	float HandRopeSlackRatio = 0.05f;
+
+	/** Minimum extra rope length in centimeters, so the rope still hangs a little when the hands are touching. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual", meta = (ClampMin = "0.0", ClampMax = "50.0"))
+	float HandRopeMinSlack = 1.5f;
+
+	/** Length of the swing rope while it dangles from the hand. 0 = automatic (a bit more than half of the swing radius). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual", meta = (ClampMin = "0.0"))
+	float HeldRopeDangleLength = 90.0f;
+
+	/** Time the dangling rope takes to pay out of the hand after equipping or after the rope is reeled back in. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual", meta = (ClampMin = "0.0", ClampMax = "3.0"))
+	float HeldRopeUnrollTime = 0.4f;
+
+	/** Time to blend from the dangling pose into the overhead swing orbit. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual", meta = (ClampMin = "0.01", ClampMax = "3.0"))
+	float SwingBlendInTime = 0.3f;
+
+	/** Time to blend from the overhead swing orbit back into the dangling pose. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual", meta = (ClampMin = "0.01", ClampMax = "3.0"))
+	float SwingBlendOutTime = 0.35f;
 
 	/** World-independent scale applied to the hook mesh component. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Visual")
@@ -225,6 +278,7 @@ protected:
 
 private:
 	static constexpr int32 MaxRopeSegments = 24;
+	static constexpr int32 MaxHandRopeSegments = 8;
 	static constexpr float SimulationStep = 1.0f / 60.0f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Rope|Components")
@@ -235,6 +289,10 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USplineMeshComponent>> RopeSegments;
+
+	/** Segments of the decorative rope between the two hands. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USplineMeshComponent>> HandRopeSegments;
 
 	TArray<FVector> ParticlePositions;
 	TArray<FVector> PreviousParticlePositions;
@@ -268,6 +326,28 @@ private:
 	float RetractionLength = 0.0f;
 	FVector RetractionDirection = FVector::ForwardVector;
 
+	// ---- Held rope state (visual only) ----
+	bool bHeldInHand = false;
+	bool bHeldRopeNeedsInit = true;
+	bool bHandRopeNeedsInit = true;
+	bool bWarnedMissingLeftHandSocket = false;
+
+	/** 0 = dangling, 1 = full overhead orbit. */
+	float HeldSwingBlend = 0.0f;
+	float HeldUnrollElapsed = 0.0f;
+	float HeldAccumulator = 0.0f;
+	float HandRopeRestLength = 0.0f;
+	FVector HeldLastRightHand = FVector::ZeroVector;
+	FVector HeldLastLeftHand = FVector::ZeroVector;
+
+	TArray<FVector> HeldPositions;
+	TArray<FVector> HeldPrevious;
+	TArray<FVector> HeldLastDisplay;
+	TArray<FVector> HeldDisplayPoints;
+	TArray<FVector> HeldPoseScratch;
+	TArray<FVector> HandRopePositions;
+	TArray<FVector> HandRopePrevious;
+
 	void ResetRopeVisual();
 	bool TryBeginTargetPull();
 	void BeginTargetPull(AEnemyCharacter* Target);
@@ -280,6 +360,18 @@ private:
 	void SolveRopeConstraints();
 	void ResolveParticleCollisions();
 	void UpdateRopeVisual();
-	void UpdateSwingVisual(float DeltaSeconds);
+	void TickRopeLifecycle(float DeltaSeconds);
+	void UpdateHeldRope(float DeltaSeconds);
+	void InitializeHeldRope(const FVector& RightHand);
+	void InitializeHandRope(const FVector& RightHand, const FVector& LeftHand);
+	void StepHeldSwingRope(float StepSeconds, const FVector& Anchor, bool bBlendingOut);
+	void StepHandRope(float StepSeconds, const FVector& RightHand, const FVector& LeftHand);
+	void ComputeSwingPose(int32 SegmentCount, TArray<FVector>& OutPoints) const;
+	void RenderHeldSwingRope();
+	void RenderHandRope();
+	void HideHandRope();
+	void HideSwingRopeComponents();
+	bool GetLeftHandRopeLocation(FVector& OutLocation);
+	float GetHeldRopeDangleLength() const;
 	bool ResolveThrowDirection(FVector& OutDirection, FVector& OutAimLocation, AEnemyCharacter*& OutTarget) const;
 };

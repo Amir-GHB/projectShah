@@ -57,6 +57,20 @@ AWeapon_Rope::AWeapon_Rope()
 		Segment->SetVisibility(false);
 		RopeSegments.Add(Segment);
 	}
+
+	// Decorative rope between the two hands. Same mesh as the main rope, own pool.
+	for (int32 Index = 0; Index < MaxHandRopeSegments; ++Index)
+	{
+		const FName ComponentName(*FString::Printf(TEXT("HandRopeSegment_%02d"), Index));
+		USplineMeshComponent* Segment = CreateDefaultSubobject<USplineMeshComponent>(ComponentName);
+		Segment->SetupAttachment(RootSceneComponent);
+		Segment->SetMobility(EComponentMobility::Movable);
+		Segment->SetForwardAxis(ESplineMeshAxis::X, false);
+		Segment->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Segment->SetGenerateOverlapEvents(false);
+		Segment->SetVisibility(false);
+		HandRopeSegments.Add(Segment);
+	}
 }
 
 void AWeapon_Rope::BeginPlay()
@@ -112,6 +126,27 @@ void AWeapon_Rope::BeginPlay()
 		Segment->SetVisibility(false);
 	}
 
+	for (USplineMeshComponent* Segment : HandRopeSegments)
+	{
+		if (!IsValid(Segment)) continue;
+
+		Segment->SetStaticMesh(RopeSegmentMesh);
+		Segment->EmptyOverrideMaterials();
+		if (IsValid(RopeSegmentMesh))
+		{
+			const TArray<FStaticMaterial>& SourceMaterials = RopeSegmentMesh->GetStaticMaterials();
+			for (int32 MaterialIndex = 0; MaterialIndex < SourceMaterials.Num(); ++MaterialIndex)
+			{
+				Segment->SetMaterial(MaterialIndex, SourceMaterials[MaterialIndex].MaterialInterface);
+			}
+		}
+
+		const float Thickness = FMath::Max(0.1f, HandRopeThicknessScale);
+		Segment->SetStartScale(FVector2D(Thickness, Thickness), false);
+		Segment->SetEndScale(FVector2D(Thickness, Thickness), false);
+		Segment->SetVisibility(false);
+	}
+
 	ResetRopeVisual();
 }
 
@@ -126,12 +161,26 @@ void AWeapon_Rope::AttachToHand(ACharacter* TargetCharacter)
 	ResetRopeVisual();
 	Super::AttachToHand(TargetCharacter);
 	LastAnchorLocation = GetActorLocation();
+
+	// The held ropes are (re)built on the next tick from the hand's final
+	// pose, so they never start from a stale holster-side transform.
+	bHeldInHand = true;
+	bHeldRopeNeedsInit = true;
+	bHandRopeNeedsInit = true;
+	HeldSwingBlend = 0.0f;
 }
 
 void AWeapon_Rope::AttachToHolster(ACharacter* TargetCharacter)
 {
 	ResetRopeVisual();
 	Super::AttachToHolster(TargetCharacter);
+
+	bHeldInHand = false;
+	bHeldRopeNeedsInit = true;
+	bHandRopeNeedsInit = true;
+	HeldSwingBlend = 0.0f;
+	HideHandRope();
+	HideSwingRopeComponents();
 }
 
 bool AWeapon_Rope::PrepareForNewAim()
@@ -164,16 +213,21 @@ void AWeapon_Rope::BeginSwing()
 
 void AWeapon_Rope::BeginSwingVisual()
 {
-	if (bSimulatingRope || bIsExtending || bIsPullingTarget || bIsRetracting)
+	if (IsRopeLifecycleActive())
 	{
 		return;
 	}
 
 	if (bSwingVisualActive) return;
 	bSwingVisualActive = true;
-	SwingVisualElapsed = 0.0f;
+
+	// Restart the orbit only if the rope is fully dangling. If the previous
+	// swing is still blending out, keep its phase so the hook does not snap.
+	if (HeldSwingBlend <= KINDA_SMALL_NUMBER)
+	{
+		SwingVisualElapsed = 0.0f;
+	}
 	bSwingHookInitialized = false;
-	UpdateSwingVisual(0.0f);
 }
 
 void AWeapon_Rope::BeginSwingVisual(float TotalDuration)
@@ -197,29 +251,12 @@ void AWeapon_Rope::EndSwingVisual()
 		return;
 	}
 
+	// The rope is not hidden any more. UpdateHeldRope() blends the orbit back
+	// into the dangling pose over SwingBlendOutTime, and keeps the orbit phase
+	// running until that blend has finished.
 	bSwingVisualActive = false;
-	SwingVisualElapsed = 0.0f;
 	bSwingHookInitialized = false;
 	SwingHookVelocity = FVector::ZeroVector;
-
-	// Do not hide the components if deployment has already taken ownership
-	// of them at the release notify.
-	if (bSimulatingRope || bIsExtending || bIsPullingTarget || bIsRetracting)
-	{
-		return;
-	}
-
-	for (USplineMeshComponent* Segment : RopeSegments)
-	{
-		if (IsValid(Segment))
-		{
-			Segment->SetVisibility(false);
-		}
-	}
-	if (IsValid(HookMeshComponent))
-	{
-		HookMeshComponent->SetVisibility(false);
-	}
 }
 
 void AWeapon_Rope::ReleaseRope(const UAnimSequenceBase* SourceAnimation)
@@ -672,6 +709,15 @@ void AWeapon_Rope::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	TickRopeLifecycle(DeltaSeconds);
+
+	// Runs after the lifecycle so that, on the frame the rope finishes
+	// retracting, the dangling rope is already back in the hand.
+	UpdateHeldRope(DeltaSeconds);
+}
+
+void AWeapon_Rope::TickRopeLifecycle(float DeltaSeconds)
+{
 	if (bIsRetracting)
 	{
 		UpdateRopeRetraction(DeltaSeconds);
@@ -681,12 +727,6 @@ void AWeapon_Rope::Tick(float DeltaSeconds)
 	if (bIsPullingTarget)
 	{
 		UpdateTargetPull(DeltaSeconds);
-		return;
-	}
-
-	if (bSwingVisualActive)
-	{
-		UpdateSwingVisual(DeltaSeconds);
 		return;
 	}
 
@@ -1046,8 +1086,9 @@ void AWeapon_Rope::UpdateTargetPull(float DeltaSeconds)
 		PreviousParticlePositions[0] = Anchor;
 	}
 
-	const FVector TargetPoint = Target->GetActorLocation() + FVector(0.0f, 0.0f,
-		Target->GetCapsuleComponent() ? Target->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 0.35f : 35.0f);
+	// Tied to the ragdoll's attach bone while the enemy is dragged limp,
+	// otherwise to the upper body as before.
+	const FVector TargetPoint = Target->GetRopeAttachLocation();
 	const int32 LastIndex = ParticlePositions.Num() - 1;
 	for (int32 Index = 1; Index <= LastIndex; ++Index)
 	{
@@ -1136,7 +1177,6 @@ void AWeapon_Rope::ResetRopeVisual()
 	const bool bShouldRestoreAimCamera = bRestoreAimCameraWhenRopeLifecycleEnds;
 	bRestoreAimCameraWhenRopeLifecycleEnds = false;
 	bSwingVisualActive = false;
-	SwingVisualElapsed = 0.0f;
 
 	if (AEnemyCharacter* Target = PullTarget.Get())
 	{
@@ -1194,152 +1234,6 @@ void AWeapon_Rope::ResetRopeVisual()
 	}
 }
 
-
-
-void AWeapon_Rope::UpdateSwingVisual(float DeltaSeconds)
-{
-	if (!bSwingVisualActive || !IsValid(RopeSpline) || !IsValid(RopeSegmentMesh))
-	{
-		return;
-	}
-
-	SwingVisualElapsed += FMath::Max(0.0f, DeltaSeconds);
-
-	const ACharacter* Character = OwningCharacter.Get();
-	const FVector Hand = GetActorLocation();
-	const FVector WorldUp = FVector::UpVector;
-
-	// ------------------------------------------------------------------
-	// Orbit angle. The hook position is computed ANALYTICALLY from time, not
-	// chased by a spring. A spring-damper is a low-pass filter: once the
-	// orbit frequency is above sqrt(k/m) the hook can no longer follow, its
-	// radius collapses and it lags by up to half a turn, which reads as a
-	// little back-and-forth jiggle instead of a circle.
-	// ------------------------------------------------------------------
-	const float SpinUpDuration = FMath::Max(0.01f, SwingVisualSpinUpDuration);
-	const float SpinUp = FMath::Clamp(SwingVisualSpinUpFraction, 0.01f, 0.99f);
-	const float Alpha = FMath::Clamp(SwingVisualElapsed / SpinUpDuration, 0.0f, 1.0f) * SpinUp;
-	const float Speed01 = FMath::Clamp(Alpha / SpinUp, 0.0f, 1.0f);
-	// Integrate the angular-speed ramp so the orbit accelerates smoothly, then
-	// continues indefinitely at SwingVisualTurns revolutions per second.
-	const float IntegratedRotationTime = SwingVisualElapsed < SpinUpDuration
-		? FMath::Square(SwingVisualElapsed) / (2.0f * SpinUpDuration)
-		: SwingVisualElapsed - (0.5f * SpinUpDuration);
-	const float TurnsPerSecond = FMath::Max(0.1f, SwingVisualTurns);
-	const float DirectionSign = SwingVisualDirection < 0.0f ? -1.0f : 1.0f;
-	const float AngleRadians = 2.0f * PI * TurnsPerSecond * IntegratedRotationTime * DirectionSign;
-
-	// Orbit reference: the character's right vector flattened onto the
-	// horizontal plane, so the swing stays aligned with the character.
-	FVector InitialRadial = IsValid(Character)
-		? FVector::VectorPlaneProject(Character->GetActorRightVector(), WorldUp).GetSafeNormal()
-		: FVector::RightVector;
-	if (InitialRadial.IsNearlyZero())
-	{
-		InitialRadial = FVector::RightVector;
-	}
-	const FVector Radial = FQuat(WorldUp, AngleRadians).RotateVector(InitialRadial).GetSafeNormal();
-	// Direction of travel on the circle (unreal: yaw +angle takes X toward Y).
-	const FVector MoveDirection = FVector::CrossProduct(WorldUp, Radial) * DirectionSign;
-
-	// ------------------------------------------------------------------
-	// Orbit centre and radius. The orbit stays centred on the hand in the
-	// horizontal plane (so the rope stays attached), but its height is lifted
-	// to above the head so the circle is truly an overhead one, even if the
-	// montage keeps the hand low at the start.
-	// ------------------------------------------------------------------
-	const float CapsuleHalfHeight = (IsValid(Character) && Character->GetCapsuleComponent())
-		? Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
-	const float HeadTopZ = (IsValid(Character) ? Character->GetActorLocation().Z : Hand.Z) + CapsuleHalfHeight;
-	const float OverheadZ = FMath::Max(Hand.Z, HeadTopZ + SwingVisualOverheadClearance);
-	const float Raise = FMath::SmoothStep(0.0f, FMath::Clamp(SwingVisualRaiseFraction, 0.01f, 1.0f), Alpha);
-	const FVector OrbitCenter(Hand.X, Hand.Y, FMath::Lerp(Hand.Z, OverheadZ, Raise));
-
-	const float FullRadius = FMath::Max(10.0f, SwingVisualRadius);
-	const float Radius = FMath::Lerp(
-		FullRadius * FMath::Clamp(SwingVisualStartRadiusFraction, 0.05f, 1.0f), FullRadius,
-		FMath::SmoothStep(0.0f, SpinUp, Alpha));
-
-	const FVector HookPosition = OrbitCenter + Radial * Radius
-		- WorldUp * FMath::Max(0.0f, SwingHookVerticalDrop);
-
-	// Kept up to date for anything else that reads the hook state.
-	SwingHookVelocity = (bSwingHookInitialized && DeltaSeconds > SMALL_NUMBER)
-		? (HookPosition - SwingHookPosition) / DeltaSeconds
-		: FVector::ZeroVector;
-	SwingHookPosition = HookPosition;
-	bSwingHookInitialized = true;
-
-	// ------------------------------------------------------------------
-	// Rope shape between the hand and the hook. At rest it sags; as the
-	// swing speeds up the sag fades out and the middle of the rope bows
-	// backwards against the direction of travel, like a rope under centrifugal
-	// load. Both offsets are zero at the two ends.
-	// ------------------------------------------------------------------
-	const int32 SegmentCount = FMath::Clamp(
-		SwingVisualSegmentCount, 1, FMath::Min(6, RopeSegments.Num()));
-	const float TrailLength = Radius * FMath::Clamp(SwingVisualTrailFraction, 0.0f, 1.0f) * Speed01;
-	const float Droop = FMath::Max(0.0f, SwingRopeSag) * (1.0f - 0.85f * Speed01);
-
-	TArray<FVector, TInlineAllocator<8>> WorldPoints;
-	WorldPoints.Reserve(SegmentCount + 1);
-	RopeSpline->ClearSplinePoints(false);
-	for (int32 PointIndex = 0; PointIndex <= SegmentCount; ++PointIndex)
-	{
-		const float T = static_cast<float>(PointIndex) / static_cast<float>(SegmentCount);
-		const float Bow = 4.0f * T * (1.0f - T);
-		const FVector WorldPoint = FMath::Lerp(Hand, HookPosition, T)
-			- MoveDirection * (TrailLength * Bow)
-			- WorldUp * (Droop * Bow);
-		WorldPoints.Add(WorldPoint);
-
-		RopeSpline->AddSplinePoint(
-			GetActorTransform().InverseTransformPosition(WorldPoint),
-			ESplineCoordinateSpace::Local, false);
-		RopeSpline->SetSplinePointType(PointIndex, ESplinePointType::Curve, false);
-	}
-	RopeSpline->UpdateSpline();
-
-	for (int32 Index = 0; Index < RopeSegments.Num(); ++Index)
-	{
-		USplineMeshComponent* Segment = RopeSegments[Index];
-		if (!IsValid(Segment))
-		{
-			continue;
-		}
-
-		if (Index >= SegmentCount)
-		{
-			Segment->SetVisibility(false);
-			continue;
-		}
-
-		const FVector StartPosition = RopeSpline->GetLocationAtSplinePoint(Index, ESplineCoordinateSpace::Local);
-		const FVector EndPosition = RopeSpline->GetLocationAtSplinePoint(Index + 1, ESplineCoordinateSpace::Local);
-		const FVector StartTangent = RopeSpline->GetTangentAtSplinePoint(Index, ESplineCoordinateSpace::Local);
-		const FVector EndTangent = RopeSpline->GetTangentAtSplinePoint(Index + 1, ESplineCoordinateSpace::Local);
-		Segment->SetStartAndEnd(StartPosition, StartTangent, EndPosition, EndTangent, true);
-		Segment->SetVisibility(true);
-	}
-
-	if (IsValid(HookMeshComponent) && IsValid(HookMesh))
-	{
-		// Orient the hook along the last rope segment, using our own points so
-		// there is no dependency on the spline component's transform update.
-		const FVector HookTangent = (HookPosition - WorldPoints[SegmentCount - 1]).GetSafeNormal();
-		const FRotator HookRotation = (HookTangent.IsNearlyZero()
-			? Radial : HookTangent).Rotation() + HookRotationOffset;
-		const FVector HookWorldPosition = HookPosition
-			+ HookRotation.RotateVector(HookPositionOffset);
-		HookMeshComponent->SetWorldLocationAndRotation(HookWorldPosition, HookRotation);
-		HookMeshComponent->SetRelativeScale3D(HookScale);
-		HookMeshComponent->SetVisibility(true);
-	}
-	else if (IsValid(HookMeshComponent))
-	{
-		HookMeshComponent->SetVisibility(false);
-	}
-}
 
 
 void AWeapon_Rope::UpdateRopeVisual()
@@ -1607,4 +1501,619 @@ void AWeapon_Rope::ResolveSegmentCollisions()
 		ParticlePositions[Index] += Push * (1.0f - Hit.Time);
 		ParticlePositions[Index + 1] += Push * Hit.Time;
 	}
+}
+
+
+// =====================================================================
+// Held rope visuals: hand-to-hand rope + dangling / swinging rope.
+// Purely visual. None of this touches the thrown-rope simulation.
+// =====================================================================
+
+namespace
+{
+	// Dangling rope
+	constexpr float GHeldDamping = 0.02f;               // per-step velocity loss
+	constexpr float GHeldTransitionDamping = 0.10f;     // extra loss while the orbit winds down
+	constexpr float GHeldSwingMomentumKeep = 0.40f;     // share of the orbit's speed handed to the sim during a blend
+	constexpr float GHeldHookInvMass = 0.35f;           // < 1: the hook is heavier than the rope, so it hangs straight
+	constexpr int32 GHeldConstraintIterations = 8;
+	constexpr float GHeldFloorClearance = 3.0f;
+	constexpr float GHeldCapsuleScale = 0.95f;          // keep the rope out of the character's body
+	constexpr float GHeldUnrollStartScale = 0.08f;      // rope length when it starts paying out of the hand
+
+	// Hand-to-hand rope
+	constexpr float GHandRopeDamping = 0.04f;
+	constexpr int32 GHandRopeIterations = 12;
+	constexpr float GHandRopeLengthInterpSpeed = 18.0f;
+}
+
+float AWeapon_Rope::GetHeldRopeDangleLength() const
+{
+	return HeldRopeDangleLength > KINDA_SMALL_NUMBER
+		? HeldRopeDangleLength
+		: FMath::Max(10.0f, SwingVisualRadius * 0.55f);
+}
+
+bool AWeapon_Rope::GetLeftHandRopeLocation(FVector& OutLocation)
+{
+	const ACharacter* Character = OwningCharacter.Get();
+	USkeletalMeshComponent* Mesh = IsValid(Character) ? Character->GetMesh() : nullptr;
+	if (!IsValid(Mesh) || LeftHandSocketName.IsNone())
+	{
+		return false;
+	}
+
+	if (!Mesh->DoesSocketExist(LeftHandSocketName))
+	{
+		if (!bWarnedMissingLeftHandSocket)
+		{
+			bWarnedMissingLeftHandSocket = true;
+			UE_LOG(LogTemp, Warning,
+				TEXT("[AWeapon_Rope] Left hand bone/socket '%s' does not exist on the character mesh; the hand rope is hidden."),
+				*LeftHandSocketName.ToString());
+		}
+		return false;
+	}
+
+	const FTransform HandTransform = Mesh->GetSocketTransform(LeftHandSocketName, RTS_World);
+	OutLocation = HandTransform.TransformPosition(LeftHandRopeOffset);
+	return true;
+}
+
+void AWeapon_Rope::HideHandRope()
+{
+	for (USplineMeshComponent* Segment : HandRopeSegments)
+	{
+		if (IsValid(Segment))
+		{
+			Segment->SetVisibility(false);
+		}
+	}
+}
+
+void AWeapon_Rope::HideSwingRopeComponents()
+{
+	for (USplineMeshComponent* Segment : RopeSegments)
+	{
+		if (IsValid(Segment))
+		{
+			Segment->SetVisibility(false);
+		}
+	}
+	if (IsValid(HookMeshComponent))
+	{
+		HookMeshComponent->SetVisibility(false);
+	}
+}
+
+void AWeapon_Rope::InitializeHandRope(const FVector& RightHand, const FVector& LeftHand)
+{
+	const int32 ParticleCount = FMath::Clamp(HandRopeSegmentCount, 2, MaxHandRopeSegments) + 1;
+	const float Distance = FVector::Dist(RightHand, LeftHand);
+	HandRopeRestLength = Distance * (1.0f + FMath::Max(0.0f, HandRopeSlackRatio)) + FMath::Max(0.0f, HandRopeMinSlack);
+
+	// Start from a plausible sagging shape so the first frame is already calm.
+	const float Slack = FMath::Max(0.0f, HandRopeRestLength - Distance);
+	const float Sag = FMath::Sqrt(FMath::Max(0.0f, 3.0f * Distance * Slack / 8.0f));
+
+	HandRopePositions.SetNum(ParticleCount);
+	HandRopePrevious.SetNum(ParticleCount);
+	for (int32 Index = 0; Index < ParticleCount; ++Index)
+	{
+		const float T = static_cast<float>(Index) / static_cast<float>(ParticleCount - 1);
+		const FVector Position = FMath::Lerp(RightHand, LeftHand, T)
+			- FVector::UpVector * (Sag * 4.0f * T * (1.0f - T));
+		HandRopePositions[Index] = Position;
+		HandRopePrevious[Index] = Position;
+	}
+
+	HeldLastRightHand = RightHand;
+	HeldLastLeftHand = LeftHand;
+	bHandRopeNeedsInit = false;
+}
+
+void AWeapon_Rope::InitializeHeldRope(const FVector& RightHand)
+{
+	const int32 SegmentCount = FMath::Clamp(SwingVisualSegmentCount, 2, FMath::Min(6, RopeSegments.Num()));
+	const int32 ParticleCount = SegmentCount + 1;
+
+	// Start almost fully retracted into the hand; StepHeldSwingRope pays the
+	// rope out over HeldRopeUnrollTime.
+	const float StartLength = GetHeldRopeDangleLength() * GHeldUnrollStartScale;
+
+	HeldPositions.SetNum(ParticleCount);
+	HeldPrevious.SetNum(ParticleCount);
+	HeldLastDisplay.SetNum(ParticleCount);
+	for (int32 Index = 0; Index < ParticleCount; ++Index)
+	{
+		const float T = static_cast<float>(Index) / static_cast<float>(SegmentCount);
+		const FVector Position = RightHand - FVector::UpVector * (StartLength * T);
+		HeldPositions[Index] = Position;
+		HeldPrevious[Index] = Position;
+		HeldLastDisplay[Index] = Position;
+	}
+
+	HeldUnrollElapsed = 0.0f;
+	HeldAccumulator = 0.0f;
+	HeldSwingBlend = 0.0f;
+	HeldLastRightHand = RightHand;
+	bHeldRopeNeedsInit = false;
+}
+
+void AWeapon_Rope::StepHandRope(float StepSeconds, const FVector& RightHand, const FVector& LeftHand)
+{
+	const int32 N = HandRopePositions.Num();
+	if (N < 2)
+	{
+		return;
+	}
+
+	// Both ends are pinned to the hands.
+	HandRopePositions[0] = RightHand;
+	HandRopePrevious[0] = RightHand;
+	HandRopePositions[N - 1] = LeftHand;
+	HandRopePrevious[N - 1] = LeftHand;
+
+	// The rope always matches the hand spacing plus a little slack, so it
+	// extends and retracts with the hands and never gets pulled taut.
+	const float Distance = FVector::Dist(RightHand, LeftHand);
+	const float TargetLength = Distance * (1.0f + FMath::Max(0.0f, HandRopeSlackRatio))
+		+ FMath::Max(0.0f, HandRopeMinSlack);
+	HandRopeRestLength = FMath::FInterpTo(HandRopeRestLength, TargetLength, StepSeconds, GHandRopeLengthInterpSpeed);
+	const float SegmentRest = HandRopeRestLength / static_cast<float>(N - 1);
+
+	const FVector Gravity(0.0f, 0.0f, GetWorld() ? GetWorld()->GetGravityZ() * GravityScale : -980.0f);
+	const float Damping = 1.0f - GHandRopeDamping;
+	for (int32 Index = 1; Index < N - 1; ++Index)
+	{
+		const FVector Current = HandRopePositions[Index];
+		const FVector Velocity = (Current - HandRopePrevious[Index]) * Damping;
+		HandRopePrevious[Index] = Current;
+		HandRopePositions[Index] = Current + Velocity + Gravity * (StepSeconds * StepSeconds);
+	}
+
+	for (int32 Iteration = 0; Iteration < GHandRopeIterations; ++Iteration)
+	{
+		for (int32 Index = 0; Index < N - 1; ++Index)
+		{
+			const float WeightA = Index == 0 ? 0.0f : 1.0f;
+			const float WeightB = Index + 1 == N - 1 ? 0.0f : 1.0f;
+			const float WeightSum = WeightA + WeightB;
+			if (WeightSum <= 0.0f)
+			{
+				continue;
+			}
+
+			const FVector Delta = HandRopePositions[Index + 1] - HandRopePositions[Index];
+			const float Dist = Delta.Size();
+			if (Dist < KINDA_SMALL_NUMBER)
+			{
+				continue;
+			}
+
+			// Two-sided: the rope keeps its length, so it can neither stretch nor squash.
+			const FVector Correction = Delta * ((Dist - SegmentRest) / Dist);
+			HandRopePositions[Index] += Correction * (WeightA / WeightSum);
+			HandRopePositions[Index + 1] -= Correction * (WeightB / WeightSum);
+		}
+	}
+}
+
+void AWeapon_Rope::StepHeldSwingRope(float StepSeconds, const FVector& Anchor, bool bBlendingOut)
+{
+	const int32 N = HeldPositions.Num();
+	if (N < 2 || !GetWorld())
+	{
+		return;
+	}
+
+	HeldPositions[0] = Anchor;
+	HeldPrevious[0] = Anchor;
+
+	// Pay the rope out of the hand.
+	HeldUnrollElapsed += StepSeconds;
+	const float UnrollAlpha = HeldRopeUnrollTime > KINDA_SMALL_NUMBER
+		? FMath::Clamp(HeldUnrollElapsed / HeldRopeUnrollTime, 0.0f, 1.0f) : 1.0f;
+	const float RopeLength = GetHeldRopeDangleLength()
+		* FMath::Lerp(GHeldUnrollStartScale, 1.0f, FMath::SmoothStep(0.0f, 1.0f, UnrollAlpha));
+	const float SegmentRest = RopeLength / static_cast<float>(N - 1);
+
+	// Body and floor, so the rope hangs beside the character instead of through it.
+	const ACharacter* Character = OwningCharacter.Get();
+	const UCapsuleComponent* Capsule = IsValid(Character) ? Character->GetCapsuleComponent() : nullptr;
+	const FVector CharacterLocation = IsValid(Character) ? Character->GetActorLocation() : Anchor;
+	const float CapsuleRadius = Capsule ? Capsule->GetScaledCapsuleRadius() : 34.0f;
+	const float CapsuleHalfHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0f;
+	const float AxisHalfLength = FMath::Max(0.0f, CapsuleHalfHeight - CapsuleRadius);
+	const FVector AxisBottom = CharacterLocation - FVector::UpVector * AxisHalfLength;
+	const float MinBodyDistance = CapsuleRadius * GHeldCapsuleScale;
+	const float FloorZ = CharacterLocation.Z - CapsuleHalfHeight + GHeldFloorClearance;
+	const FVector FallbackSide = IsValid(Character) ? Character->GetActorRightVector() : FVector::RightVector;
+
+	const FVector Gravity(0.0f, 0.0f, GetWorld()->GetGravityZ() * GravityScale);
+	const float Damping = 1.0f - GHeldDamping - (bBlendingOut ? GHeldTransitionDamping : 0.0f);
+
+	for (int32 Index = 1; Index < N; ++Index)
+	{
+		const FVector Current = HeldPositions[Index];
+		const FVector Velocity = (Current - HeldPrevious[Index]) * Damping;
+		HeldPrevious[Index] = Current;
+		HeldPositions[Index] = Current + Velocity + Gravity * (StepSeconds * StepSeconds);
+	}
+
+	auto InverseMass = [N](int32 Index)
+	{
+		return Index == 0 ? 0.0f : (Index == N - 1 ? GHeldHookInvMass : 1.0f);
+	};
+
+	for (int32 Iteration = 0; Iteration < GHeldConstraintIterations; ++Iteration)
+	{
+		for (int32 Index = 0; Index < N - 1; ++Index)
+		{
+			const float WeightA = InverseMass(Index);
+			const float WeightB = InverseMass(Index + 1);
+			const float WeightSum = WeightA + WeightB;
+			if (WeightSum <= 0.0f)
+			{
+				continue;
+			}
+
+			const FVector Delta = HeldPositions[Index + 1] - HeldPositions[Index];
+			const float Dist = Delta.Size();
+			if (Dist < KINDA_SMALL_NUMBER)
+			{
+				continue;
+			}
+
+			const FVector Correction = Delta * ((Dist - SegmentRest) / Dist);
+			HeldPositions[Index] += Correction * (WeightA / WeightSum);
+			HeldPositions[Index + 1] -= Correction * (WeightB / WeightSum);
+		}
+
+		for (int32 Index = 1; Index < N; ++Index)
+		{
+			FVector& Position = HeldPositions[Index];
+
+			// Push out of the character capsule.
+			const float AxisT = FMath::Clamp(
+				FVector::DotProduct(Position - AxisBottom, FVector::UpVector), 0.0f, 2.0f * AxisHalfLength);
+			const FVector AxisPoint = AxisBottom + FVector::UpVector * AxisT;
+			const FVector Offset = Position - AxisPoint;
+			const float OffsetSize = Offset.Size();
+			if (OffsetSize < MinBodyDistance)
+			{
+				const FVector Direction = OffsetSize > 1.0f ? Offset / OffsetSize : FallbackSide;
+				Position = AxisPoint + Direction * MinBodyDistance;
+			}
+
+			if (Position.Z < FloorZ)
+			{
+				Position.Z = FloorZ;
+			}
+		}
+	}
+
+	// Rope lying on the floor should not skate around: bleed off sideways speed on contact.
+	for (int32 Index = 1; Index < N; ++Index)
+	{
+		if (HeldPositions[Index].Z <= FloorZ + 0.01f)
+		{
+			HeldPrevious[Index].Z = HeldPositions[Index].Z;
+			HeldPrevious[Index].X = FMath::Lerp(HeldPrevious[Index].X, HeldPositions[Index].X, 0.5f);
+			HeldPrevious[Index].Y = FMath::Lerp(HeldPrevious[Index].Y, HeldPositions[Index].Y, 0.5f);
+		}
+	}
+}
+
+void AWeapon_Rope::ComputeSwingPose(int32 SegmentCount, TArray<FVector>& OutPoints) const
+{
+	OutPoints.SetNum(SegmentCount + 1);
+
+	const ACharacter* Character = OwningCharacter.Get();
+	const FVector Hand = GetActorLocation();
+	const FVector WorldUp = FVector::UpVector;
+
+	// Orbit angle. The hook position is analytic (a function of time), not
+	// chased by a spring, so it always makes true circles.
+	const float SpinUpDuration = FMath::Max(0.01f, SwingVisualSpinUpDuration);
+	const float SpinUp = FMath::Clamp(SwingVisualSpinUpFraction, 0.01f, 0.99f);
+	const float Alpha = FMath::Clamp(SwingVisualElapsed / SpinUpDuration, 0.0f, 1.0f) * SpinUp;
+	const float Speed01 = FMath::Clamp(Alpha / SpinUp, 0.0f, 1.0f);
+	const float IntegratedRotationTime = SwingVisualElapsed < SpinUpDuration
+		? FMath::Square(SwingVisualElapsed) / (2.0f * SpinUpDuration)
+		: SwingVisualElapsed - (0.5f * SpinUpDuration);
+	const float TurnsPerSecond = FMath::Max(0.1f, SwingVisualTurns);
+	const float DirectionSign = SwingVisualDirection < 0.0f ? -1.0f : 1.0f;
+	const float AngleRadians = 2.0f * PI * TurnsPerSecond * IntegratedRotationTime * DirectionSign;
+
+	FVector InitialRadial = IsValid(Character)
+		? FVector::VectorPlaneProject(Character->GetActorRightVector(), WorldUp).GetSafeNormal()
+		: FVector::RightVector;
+	if (InitialRadial.IsNearlyZero())
+	{
+		InitialRadial = FVector::RightVector;
+	}
+	const FVector Radial = FQuat(WorldUp, AngleRadians).RotateVector(InitialRadial).GetSafeNormal();
+	const FVector MoveDirection = FVector::CrossProduct(WorldUp, Radial) * DirectionSign;
+
+	// Orbit centre: over the hand horizontally, lifted to above the head.
+	const float CapsuleHalfHeight = (IsValid(Character) && Character->GetCapsuleComponent())
+		? Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
+	const float HeadTopZ = (IsValid(Character) ? Character->GetActorLocation().Z : Hand.Z) + CapsuleHalfHeight;
+	const float OverheadZ = FMath::Max(Hand.Z, HeadTopZ + SwingVisualOverheadClearance);
+	const float Raise = FMath::SmoothStep(0.0f, FMath::Clamp(SwingVisualRaiseFraction, 0.01f, 1.0f), Alpha);
+	const FVector OrbitCenter(Hand.X, Hand.Y, FMath::Lerp(Hand.Z, OverheadZ, Raise));
+
+	const float FullRadius = FMath::Max(10.0f, SwingVisualRadius);
+	const float Radius = FMath::Lerp(
+		FullRadius * FMath::Clamp(SwingVisualStartRadiusFraction, 0.05f, 1.0f), FullRadius,
+		FMath::SmoothStep(0.0f, SpinUp, Alpha));
+
+	const FVector HookPosition = OrbitCenter + Radial * Radius
+		- WorldUp * FMath::Max(0.0f, SwingHookVerticalDrop);
+
+	// Rope shape: sag fades out and the middle bows backwards as the swing speeds up.
+	const float TrailLength = Radius * FMath::Clamp(SwingVisualTrailFraction, 0.0f, 1.0f) * Speed01;
+	const float Droop = FMath::Max(0.0f, SwingRopeSag) * (1.0f - 0.85f * Speed01);
+	for (int32 PointIndex = 0; PointIndex <= SegmentCount; ++PointIndex)
+	{
+		const float T = static_cast<float>(PointIndex) / static_cast<float>(SegmentCount);
+		const float Bow = 4.0f * T * (1.0f - T);
+		OutPoints[PointIndex] = FMath::Lerp(Hand, HookPosition, T)
+			- MoveDirection * (TrailLength * Bow)
+			- WorldUp * (Droop * Bow);
+	}
+}
+
+void AWeapon_Rope::RenderHeldSwingRope()
+{
+	const int32 PointCount = HeldDisplayPoints.Num();
+	if (PointCount < 2 || !IsValid(RopeSpline))
+	{
+		return;
+	}
+	const int32 SegmentCount = PointCount - 1;
+	const FTransform ActorTM = GetActorTransform();
+
+	RopeSpline->ClearSplinePoints(false);
+	for (int32 PointIndex = 0; PointIndex < PointCount; ++PointIndex)
+	{
+		RopeSpline->AddSplinePoint(
+			ActorTM.InverseTransformPosition(HeldDisplayPoints[PointIndex]),
+			ESplineCoordinateSpace::Local, false);
+		RopeSpline->SetSplinePointType(PointIndex, ESplinePointType::Curve, false);
+	}
+	RopeSpline->UpdateSpline();
+
+	for (int32 Index = 0; Index < RopeSegments.Num(); ++Index)
+	{
+		USplineMeshComponent* Segment = RopeSegments[Index];
+		if (!IsValid(Segment))
+		{
+			continue;
+		}
+
+		if (Index >= SegmentCount)
+		{
+			Segment->SetVisibility(false);
+			continue;
+		}
+
+		const FVector StartPosition = RopeSpline->GetLocationAtSplinePoint(Index, ESplineCoordinateSpace::Local);
+		const FVector EndPosition = RopeSpline->GetLocationAtSplinePoint(Index + 1, ESplineCoordinateSpace::Local);
+		const FVector StartTangent = RopeSpline->GetTangentAtSplinePoint(Index, ESplineCoordinateSpace::Local);
+		const FVector EndTangent = RopeSpline->GetTangentAtSplinePoint(Index + 1, ESplineCoordinateSpace::Local);
+		Segment->SetStartAndEnd(StartPosition, StartTangent, EndPosition, EndTangent, true);
+		Segment->SetVisibility(true);
+	}
+
+	if (IsValid(HookMeshComponent) && IsValid(HookMesh))
+	{
+		const FVector HookPosition = HeldDisplayPoints.Last();
+		const FVector HookTangent = (HookPosition - HeldDisplayPoints[PointCount - 2]).GetSafeNormal();
+		const FRotator HookRotation = (HookTangent.IsNearlyZero()
+			? FVector::DownVector : HookTangent).Rotation() + HookRotationOffset;
+		const FVector HookWorldPosition = HookPosition + HookRotation.RotateVector(HookPositionOffset);
+		HookMeshComponent->SetWorldLocationAndRotation(HookWorldPosition, HookRotation);
+		HookMeshComponent->SetRelativeScale3D(HookScale);
+		HookMeshComponent->SetVisibility(true);
+	}
+	else if (IsValid(HookMeshComponent))
+	{
+		HookMeshComponent->SetVisibility(false);
+	}
+}
+
+void AWeapon_Rope::RenderHandRope()
+{
+	const int32 N = HandRopePositions.Num();
+	if (N < 2)
+	{
+		HideHandRope();
+		return;
+	}
+
+	const FTransform ActorTM = GetActorTransform();
+	const int32 SegmentCount = FMath::Min(N - 1, HandRopeSegments.Num());
+	for (int32 Index = 0; Index < HandRopeSegments.Num(); ++Index)
+	{
+		USplineMeshComponent* Segment = HandRopeSegments[Index];
+		if (!IsValid(Segment))
+		{
+			continue;
+		}
+
+		if (Index >= SegmentCount)
+		{
+			Segment->SetVisibility(false);
+			continue;
+		}
+
+		// Catmull-Rom tangents computed directly from the particles.
+		const FVector P0 = HandRopePositions[Index];
+		const FVector P1 = HandRopePositions[Index + 1];
+		const FVector T0 = Index == 0
+			? (P1 - P0) : (P1 - HandRopePositions[Index - 1]) * 0.5f;
+		const FVector T1 = Index + 1 == N - 1
+			? (P1 - P0) : (HandRopePositions[Index + 2] - P0) * 0.5f;
+
+		Segment->SetStartAndEnd(
+			ActorTM.InverseTransformPosition(P0), ActorTM.InverseTransformVector(T0),
+			ActorTM.InverseTransformPosition(P1), ActorTM.InverseTransformVector(T1), true);
+		Segment->SetVisibility(true);
+	}
+}
+
+void AWeapon_Rope::UpdateHeldRope(float DeltaSeconds)
+{
+	const ACharacter* Character = OwningCharacter.Get();
+	const bool bLifecycle = IsRopeLifecycleActive();
+
+	if (!bHeldInHand || !IsValid(Character) || !IsValid(RopeSegmentMesh) || !IsValid(RopeSpline))
+	{
+		bHeldRopeNeedsInit = true;
+		bHandRopeNeedsInit = true;
+		HideHandRope();
+		if (!bLifecycle)
+		{
+			HideSwingRopeComponents();
+		}
+		return;
+	}
+
+	const FVector RightHand = GetActorLocation();
+	FVector LeftHand = RightHand;
+	const bool bHasLeftHand = bShowHandRope && GetLeftHandRopeLocation(LeftHand);
+	const float Dt = FMath::Clamp(DeltaSeconds, 0.0f, 0.1f);
+
+	if (bLifecycle)
+	{
+		// A thrown rope owns the segments and the hook. When it is over,
+		// the dangling rope pays out of the hand again.
+		bHeldRopeNeedsInit = true;
+		HeldSwingBlend = 0.0f;
+	}
+	else if (bHeldRopeNeedsInit)
+	{
+		InitializeHeldRope(RightHand);
+	}
+
+	if (bHasLeftHand && bHandRopeNeedsInit)
+	{
+		InitializeHandRope(RightHand, LeftHand);
+	}
+	else if (!bHasLeftHand)
+	{
+		bHandRopeNeedsInit = true;
+	}
+
+	const FVector PreviousRight = HeldLastRightHand;
+	const FVector PreviousLeft = HeldLastLeftHand;
+	HeldLastRightHand = RightHand;
+	HeldLastLeftHand = LeftHand;
+
+	// Blend weight between the dangling pose (0) and the overhead orbit (1).
+	// The orbit phase keeps running while it blends out, so the hook winds
+	// down instead of freezing.
+	if (!bLifecycle)
+	{
+		const float Target = bSwingVisualActive ? 1.0f : 0.0f;
+		const float Rate = Dt / FMath::Max(0.01f, Target > HeldSwingBlend ? SwingBlendInTime : SwingBlendOutTime);
+		HeldSwingBlend = HeldSwingBlend < Target
+			? FMath::Min(Target, HeldSwingBlend + Rate)
+			: FMath::Max(Target, HeldSwingBlend - Rate);
+
+		if (bSwingVisualActive || HeldSwingBlend > 0.0f)
+		{
+			SwingVisualElapsed += Dt;
+		}
+		else
+		{
+			SwingVisualElapsed = 0.0f;
+		}
+	}
+
+	// Fixed-step simulation of both ropes. The hands are interpolated across
+	// the substeps so the ropes see smooth motion.
+	HeldAccumulator += Dt;
+	const int32 StepCount = FMath::FloorToInt(HeldAccumulator / SimulationStep);
+	HeldAccumulator -= StepCount * SimulationStep;
+
+	const bool bBlendingOut = !bSwingVisualActive && HeldSwingBlend > 0.0f;
+	for (int32 Step = 1; Step <= StepCount; ++Step)
+	{
+		const float StepAlpha = static_cast<float>(Step) / static_cast<float>(StepCount);
+		const FVector StepRight = FMath::Lerp(PreviousRight, RightHand, StepAlpha);
+
+		if (bHasLeftHand && HandRopePositions.Num() >= 2)
+		{
+			StepHandRope(SimulationStep, StepRight, FMath::Lerp(PreviousLeft, LeftHand, StepAlpha));
+		}
+		if (!bLifecycle && HeldPositions.Num() >= 2)
+		{
+			StepHeldSwingRope(SimulationStep, StepRight, bBlendingOut);
+		}
+	}
+
+	// ---- Hand-to-hand rope ----
+	if (bHasLeftHand && HandRopePositions.Num() >= 2)
+	{
+		// Visual ends always sit exactly on the hands.
+		HandRopePositions[0] = RightHand;
+		HandRopePrevious[0] = RightHand;
+		HandRopePositions.Last() = LeftHand;
+		HandRopePrevious.Last() = LeftHand;
+		RenderHandRope();
+	}
+	else
+	{
+		HideHandRope();
+	}
+
+	// ---- Swing rope: dangling <-> overhead orbit ----
+	if (bLifecycle || HeldPositions.Num() < 2)
+	{
+		return;
+	}
+
+	HeldPositions[0] = RightHand;
+	HeldPrevious[0] = RightHand;
+
+	const int32 PointCount = HeldPositions.Num();
+	HeldDisplayPoints = HeldPositions;
+	if (HeldSwingBlend > 0.0f)
+	{
+		ComputeSwingPose(PointCount - 1, HeldPoseScratch);
+		const float Eased = FMath::SmoothStep(0.0f, 1.0f, HeldSwingBlend);
+		const float VelocityScale = FMath::Min(SimulationStep / FMath::Max(Dt, 0.0001f), 4.0f);
+
+		for (int32 Index = 1; Index < PointCount; ++Index)
+		{
+			const FVector Shown = FMath::Lerp(HeldPositions[Index], HeldPoseScratch[Index], Eased);
+			const FVector ShownStepVelocity = (Shown - HeldLastDisplay[Index]) * VelocityScale;
+
+			// Feed the blended pose back into the simulation. The simulation
+			// is therefore always continuous with what is on screen, and when the
+			// blend ends it carries a share of the orbit's momentum and falls
+			// into the dangling pose instead of snapping.
+			HeldDisplayPoints[Index] = Shown;
+			HeldPositions[Index] = Shown;
+			HeldPrevious[Index] = Shown - ShownStepVelocity * GHeldSwingMomentumKeep;
+		}
+	}
+	HeldDisplayPoints[0] = RightHand;
+
+	for (int32 Index = 0; Index < PointCount; ++Index)
+	{
+		HeldLastDisplay[Index] = HeldDisplayPoints[Index];
+	}
+
+	// Kept up to date for anything that reads the hook state.
+	const FVector HookPosition = HeldDisplayPoints.Last();
+	SwingHookVelocity = (bSwingHookInitialized && Dt > SMALL_NUMBER)
+		? (HookPosition - SwingHookPosition) / Dt : FVector::ZeroVector;
+	SwingHookPosition = HookPosition;
+	bSwingHookInitialized = true;
+
+	RenderHeldSwingRope();
 }
