@@ -667,6 +667,50 @@ void UClimbRuntimeComponent::ClearAnimationState()
     AnimationStateRemainingTime = 0.0f;
 }
 
+void UClimbRuntimeComponent::UpdateSmoothedAnimationState(const float DeltaTime)
+{
+    FClimbAnimationState& Out = SmoothedAnimationState;
+
+    if (AnimationState.MovementType != EClimbMovementType::None)
+    {
+        // A move is active: follow the raw state.
+        const bool bStartingFromRest = Out.MovementType == EClimbMovementType::None;
+        Out.MovementType = AnimationState.MovementType;
+        Out.HandSide = AnimationState.HandSide;
+        SmoothedReleaseTime = 0.0f;
+
+        if (bStartingFromRest && bSnapDirectionOnMoveStart)
+        {
+            Out.Direction = AnimationState.Direction;
+        }
+        else
+        {
+            Out.Direction = FMath::Vector2DInterpTo(
+                Out.Direction, AnimationState.Direction, DeltaTime, DirectionInterpSpeed);
+        }
+        return;
+    }
+
+    // Raw state has cleared. Ease the direction to zero and keep the last MovementType
+    // alive until it gets there, so the AnimBP blends out instead of cutting to idle.
+    if (Out.MovementType == EClimbMovementType::None)
+    {
+        Out.Direction = FVector2D::ZeroVector;
+        return;
+    }
+
+    SmoothedReleaseTime += DeltaTime;
+    Out.Direction = FMath::Vector2DInterpTo(
+        Out.Direction, FVector2D::ZeroVector, DeltaTime, DirectionReleaseInterpSpeed);
+
+    if (Out.Direction.Size() <= DirectionReleaseThreshold || SmoothedReleaseTime >= MaxReleaseHoldTime)
+    {
+        Out.MovementType = EClimbMovementType::None;
+        Out.Direction = FVector2D::ZeroVector;
+        SmoothedReleaseTime = 0.0f;
+    }
+}
+
 void UClimbRuntimeComponent::SetRuntimeState(const EClimbRuntimeState NewState)
 {
     if (RuntimeState == NewState)
@@ -685,6 +729,8 @@ void UClimbRuntimeComponent::TickComponent(
     FActorComponentTickFunction* ThisTickFunction)
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+    UpdateSmoothedAnimationState(DeltaTime);
 
     // Keep the Enter animation state alive through its anticipation and
     // movement window. Start the short transition hold only after NotifyEnd.

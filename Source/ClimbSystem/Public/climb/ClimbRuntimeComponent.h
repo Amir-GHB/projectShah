@@ -112,8 +112,17 @@ public:
     UFUNCTION(BlueprintPure, Category="Climbing|Runtime")
     EClimbRuntimeState GetRuntimeState() const { return RuntimeState; }
 
+    /**
+     * Animation-facing state for the AnimBP. Direction is smoothed (it eases to zero when a move
+     * finishes instead of snapping), and MovementType is held until that ease-out has finished.
+     * Use this in the AnimBP.
+     */
     UFUNCTION(BlueprintPure, Category="Climbing|Animation")
-    FClimbAnimationState GetAnimationState() const { return AnimationState; }
+    FClimbAnimationState GetAnimationState() const { return SmoothedAnimationState; }
+
+    /** The unsmoothed state exactly as the climb logic sets it (snaps to None / zero). */
+    UFUNCTION(BlueprintPure, Category="Climbing|Animation")
+    FClimbAnimationState GetRawAnimationState() const { return AnimationState; }
 
     UFUNCTION(BlueprintPure, Category="Climbing|Runtime")
     FGuid GetCurrentNodeId() const { return CurrentNodeId; }
@@ -162,9 +171,39 @@ public:
     UPROPERTY(BlueprintAssignable, Category="Climbing|Events")
     FOnClimbRuntimeStateChanged OnRuntimeStateChanged;
     
+    /** Raw, unsmoothed state (drives climb logic). */
     UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient,
         Category="Climbing|Animation")
     FClimbAnimationState AnimationState;
+
+    /** Smoothed state for animation (same as GetAnimationState()). */
+    UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient,
+        Category="Climbing|Animation")
+    FClimbAnimationState SmoothedAnimationState;
+
+    /** Interp speed of Direction while a move is running and its direction changes. Higher = snappier. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Climbing|Animation",
+        meta=(ClampMin="0.0"))
+    float DirectionInterpSpeed = 12.0f;
+
+    /** Interp speed of Direction back to (0,0) when a move ends. Lower = longer, softer blend-out. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Climbing|Animation",
+        meta=(ClampMin="0.0"))
+    float DirectionReleaseInterpSpeed = 7.0f;
+
+    /** When a move starts from rest, jump straight to its direction so the AnimBP picks the right clip immediately. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Climbing|Animation")
+    bool bSnapDirectionOnMoveStart = true;
+
+    /** The held MovementType is released once |Direction| falls below this. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Climbing|Animation",
+        meta=(ClampMin="0.0"))
+    float DirectionReleaseThreshold = 0.05f;
+
+    /** Safety cap: the MovementType is never held longer than this after the raw state clears (seconds). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Climbing|Animation",
+        meta=(ClampMin="0.0"))
+    float MaxReleaseHoldTime = 0.6f;
 
 private:
     struct FRuntimeConnection
@@ -195,6 +234,8 @@ private:
     void SetAnimationState(EClimbMovementType MovementType,
         const FVector& WorldDisplacement, const FVector& WorldRightAxis);
     void ClearAnimationState();
+    void UpdateSmoothedAnimationState(float DeltaTime);
+    float SmoothedReleaseTime = 0.0f;
     EClimbHandSide NextAlternatingHand = EClimbHandSide::Right;
 
     TArray<TWeakObjectPtr<AClimbRouteActor>> AvailableRoutes;
