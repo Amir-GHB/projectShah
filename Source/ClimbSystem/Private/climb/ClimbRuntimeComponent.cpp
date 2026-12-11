@@ -853,6 +853,18 @@ void UClimbRuntimeComponent::TickComponent(
             return;
         }
 
+        // Do not start the next traversal while the previous movement's
+        // animation is still blending out. Keeping this gate here allows the
+        // direction to reach zero and MovementType to return to None even
+        // when the player keeps the climb input held. The next move can then
+        // publish its own MovementType and alternating HandSide as a distinct
+        // animation selection instead of overwriting the previous move's tail.
+        if (SmoothedAnimationState.MovementType != EClimbMovementType::None
+            || !SmoothedAnimationState.Direction.IsNearlyZero())
+        {
+            return;
+        }
+
         FRuntimeConnection Connection;
         if (FindBestConnection(Connection))
         {
