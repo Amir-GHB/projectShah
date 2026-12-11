@@ -15,11 +15,13 @@
 #include "InputActionValue.h"
 #include "GameFramework/Controller.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 
 AHorseCharacter::AHorseCharacter()
 {
-	PrimaryActorTick.bCanEverTick = false;
-	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = true;
 	WeaponStashComponent = CreateDefaultSubobject<UHorseWeaponStashComponent>(TEXT("WeaponStashComponent"));
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("HorseCameraBoom"));
@@ -51,10 +53,58 @@ AHorseCharacter::AHorseCharacter()
 void AHorseCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	TargetMaxSpeed = WalkSpeed;
+	if (FollowCamera) BaseCameraFOV = FollowCamera->FieldOfView;
+	if (CameraBoom) BaseArmLength = CameraBoom->TargetArmLength;
 	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
 	{
 		Movement->MaxWalkSpeed = WalkSpeed;
 		Movement->RotationRate = FRotator(0.0f, TurnRate, 0.0f);
+	}
+}
+
+void AHorseCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	ApplyLookPitchLimits(false);
+	Super::EndPlay(EndPlayReason);
+}
+
+void AHorseCharacter::UnPossessed()
+{
+	// Hand the camera limits back before the controller goes to the rider.
+	ApplyLookPitchLimits(false);
+	Super::UnPossessed();
+}
+
+void AHorseCharacter::ApplyLookPitchLimits(bool bApply)
+{
+	if (bApply)
+	{
+		if (!bLimitLookPitch)
+		{
+			ApplyLookPitchLimits(false);
+			return;
+		}
+		const APlayerController* PC = Cast<APlayerController>(Controller);
+		APlayerCameraManager* Manager = PC ? PC->PlayerCameraManager.Get() : nullptr;
+		if (!Manager) return;
+
+		if (LimitedCameraManager.Get() != Manager)
+		{
+			ApplyLookPitchLimits(false); // restore any previous manager first
+			SavedViewPitchMin = Manager->ViewPitchMin;
+			SavedViewPitchMax = Manager->ViewPitchMax;
+			LimitedCameraManager = Manager;
+		}
+		// Kept in sync every frame so edits to LookPitchMin/Max in the editor/BP take effect live.
+		Manager->ViewPitchMin = LookPitchMin;
+		Manager->ViewPitchMax = LookPitchMax;
+	}
+	else if (APlayerCameraManager* Manager = LimitedCameraManager.Get())
+	{
+		Manager->ViewPitchMin = SavedViewPitchMin;
+		Manager->ViewPitchMax = SavedViewPitchMax;
+		LimitedCameraManager.Reset();
 	}
 }
 
@@ -171,11 +221,70 @@ void AHorseCharacter::SetRiderInputActions(UInputAction* Move, UInputAction* Loo
 
 void AHorseCharacter::SetSprinting(bool bEnable)
 {
-	bIsSprinting = bEnable;
+	bSprintRequested = bEnable;
+	if (!bEnable) StopSprint();
+	// Starting is decided in UpdateSprint (needs forward input).
+}
+
+bool AHorseCharacter::CanStartSprint() const
+{
+	return RidingState == ERidingState::Mounted;
+}
+
+void AHorseCharacter::StopSprint()
+{
+	if (!bIsSprinting) return;
+	bIsSprinting = false;
+	TargetMaxSpeed = WalkSpeed;
+	OnSprintStateChanged.Broadcast(false);
+}
+
+void AHorseCharacter::UpdateSprint(float DeltaSeconds)
+{
+	const bool bForwardInput = (GFrameCounter - LastForwardInputFrame) <= 1;
+	// Sprinting is allowed while aiming (rope / bow) too.
+	const bool bWantsSprint = bSprintRequested && bForwardInput;
+
+	if (bIsSprinting)
+	{
+		if (!bWantsSprint) StopSprint();
+	}
+	else if (bWantsSprint && CanStartSprint())
+	{
+		bIsSprinting = true;
+		TargetMaxSpeed = SprintSpeed;
+		OnSprintStateChanged.Broadcast(true);
+	}
+}
+
+void AHorseCharacter::UpdateMaxSpeed(float DeltaSeconds)
+{
+	// Gallop builds up / eases off instead of snapping between walk and sprint speeds.
 	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
 	{
-		Movement->MaxWalkSpeed = bEnable ? SprintSpeed : WalkSpeed;
+		Movement->MaxWalkSpeed = FMath::FInterpConstantTo(Movement->MaxWalkSpeed, TargetMaxSpeed, DeltaSeconds, SpeedChangeRate);
 	}
+}
+
+void AHorseCharacter::UpdateSprintCamera(float DeltaSeconds)
+{
+	// Driven by actual speed (walk -> sprint), so it follows the build-up and the slow-down naturally.
+	const float Target = FMath::GetMappedRangeValueClamped(
+		FVector2D(WalkSpeed, FMath::Max(SprintSpeed, WalkSpeed + 1.0f)), FVector2D(0.0f, 1.0f), GetCurrentHorseSpeed());
+	const bool bWasActive = SprintCameraAlpha > KINDA_SMALL_NUMBER;
+	SprintCameraAlpha = FMath::FInterpTo(SprintCameraAlpha, Target, DeltaSeconds, SprintCameraInterpSpeed);
+	if (SprintCameraAlpha < 0.001f && Target <= 0.0f) SprintCameraAlpha = 0.0f;
+
+	if (!bWasActive && SprintCameraAlpha <= KINDA_SMALL_NUMBER) return; // untouched while idle
+	if (FollowCamera) FollowCamera->SetFieldOfView(BaseCameraFOV + SprintFOVBoost * SprintCameraAlpha);
+	if (CameraBoom) CameraBoom->TargetArmLength = BaseArmLength + SprintArmLengthBoost * SprintCameraAlpha;
+}
+
+float AHorseCharacter::GetEffectiveTurnRate() const
+{
+	const float SpeedAlpha = FMath::GetMappedRangeValueClamped(
+		FVector2D(WalkSpeed, FMath::Max(SprintSpeed, WalkSpeed + 1.0f)), FVector2D(0.0f, 1.0f), GetCurrentHorseSpeed());
+	return TurnRate * FMath::Lerp(1.0f, SprintTurnRateScale, SpeedAlpha);
 }
 
 float AHorseCharacter::GetCurrentHorseSpeed() const
@@ -188,26 +297,29 @@ void AHorseCharacter::OnMove(const FInputActionValue& Value)
 	const FVector2D Input = Value.Get<FVector2D>();
 	if (!Controller || RidingState != ERidingState::Mounted) return;
 
-	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	// Remember that the player gave explicit move input this frame (momentum must not fight it).
+	if (!Input.IsNearlyZero(0.05f)) LastMoveInputFrame = GFrameCounter;
+	if (Input.Y > 0.1f) LastForwardInputFrame = GFrameCounter; // sprinting needs forward input
+
 	const float DeltaSeconds = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
 	if (Input.Y < -0.05f)
 	{
 		if (bAllowReverseMovement)
 		{
-			if (Movement) Movement->MaxWalkSpeed = ReverseSpeed;
+			TargetMaxSpeed = ReverseSpeed;
 			AddMovementInput(GetActorForwardVector(), Input.Y);
 		}
-		else if (Movement)
+		else
 		{
-			Movement->MaxWalkSpeed = WalkSpeed;
+			TargetMaxSpeed = WalkSpeed;
 		}
 	}
 	else
 	{
-		if (Movement) Movement->MaxWalkSpeed = bIsSprinting ? SprintSpeed : WalkSpeed;
+		TargetMaxSpeed = bIsSprinting ? SprintSpeed : WalkSpeed;
 		const float CurrentYaw = GetActorRotation().Yaw;
 		const float DesiredYaw = Controller->GetControlRotation().Yaw;
-		const float NewYaw = FMath::FixedTurn(CurrentYaw, DesiredYaw, TurnRate * DeltaSeconds);
+		const float NewYaw = FMath::FixedTurn(CurrentYaw, DesiredYaw, GetEffectiveTurnRate() * DeltaSeconds);
 		SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
 		AddMovementInput(GetActorForwardVector(), Input.Y);
 	}
@@ -218,15 +330,134 @@ void AHorseCharacter::OnMove(const FInputActionValue& Value)
 	}
 	else if (!FMath::IsNearlyZero(Input.X))
 	{
-		AddActorWorldRotation(FRotator(0.0f, Input.X * TurnRate * DeltaSeconds, 0.0f));
+		AddActorWorldRotation(FRotator(0.0f, Input.X * GetEffectiveTurnRate() * DeltaSeconds, 0.0f));
 	}
+}
+
+void AHorseCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	UpdateMaxSpeed(DeltaSeconds);
+	UpdateSprintCamera(DeltaSeconds);
+
+	// Only the locally controlled, mounted horse runs this (input/camera are local; movement input is predicted by CMC).
+	const bool bActive = RidingState == ERidingState::Mounted && Controller && IsLocallyControlled();
+	if (!bActive)
+	{
+		// Ease out instead of snapping, so the bone twist relaxes smoothly on dismount.
+		RawLookAngle = 0.0f;
+		LookAngleDamp = FMath::FInterpTo(LookAngleDamp, 0.0f, DeltaSeconds, LookAngleInterpSpeed);
+		ForwardMomentum = 0.0f;
+		bMomentumActive = false;
+		StopSprint();
+		ApplyLookPitchLimits(false);
+		return;
+	}
+
+	ApplyLookPitchLimits(true);
+	UpdateSprint(DeltaSeconds);
+
+	// The angle is always maintained (the anim instance uses it for the bone twist);
+	// bEnableLookFollow only gates the camera recenter and the forward momentum.
+	UpdateLookAngle(DeltaSeconds);
+
+	if (!bEnableLookFollow || IsLookFollowSuppressed())
+	{
+		ForwardMomentum = FMath::FInterpTo(ForwardMomentum, 0.0f, DeltaSeconds, MomentumReleaseSpeed);
+		bMomentumActive = false;
+		return;
+	}
+
+	RecenterCameraToHorse(DeltaSeconds);
+	AddSmallForwardMomentum(DeltaSeconds);
+}
+
+bool AHorseCharacter::IsLookFollowSuppressed() const
+{
+	// Don't touch the camera / drive the horse while the rider is aiming the rope.
+	if (const ACombatCharacterBase* Rider = Cast<ACombatCharacterBase>(CurrentRider.Get()))
+	{
+		return Rider->IsAimCameraModeActive();
+	}
+	return false;
+}
+
+void AHorseCharacter::UpdateLookAngle(float DeltaSeconds)
+{
+	// "Find rotation angle": yaw delta (camera vs horse), clamped, then interpolated.
+	const float Delta = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Controller->GetControlRotation().Yaw);
+	RawLookAngle = FMath::Clamp(Delta, -MaxLookAngle, MaxLookAngle);
+	LookAngleDamp = FMath::FInterpTo(LookAngleDamp, RawLookAngle, DeltaSeconds, LookAngleInterpSpeed);
+}
+
+void AHorseCharacter::RecenterCameraToHorse(float DeltaSeconds)
+{
+	if (!bEnableCameraRecenter || GetCurrentHorseSpeed() <= MinSpeedForCameraRecenter) return;
+
+	// Don't fight the player: wait until they stop actively looking around.
+	const UWorld* World = GetWorld();
+	if (World && (World->GetTimeSeconds() - LastLookInputTime) < CameraRecenterIdleDelay) return;
+
+	// Old map range (-50..50 -> -0.5..0.5), normalised here to -1..1.
+	const float Strength = 2.0f * FMath::GetMappedRangeValueClamped(
+		FVector2D(-LookAngleRange, LookAngleRange), FVector2D(-0.5f, 0.5f), LookAngleDamp * LookAngleMultiplier);
+
+	// Pull the control yaw toward the horse's heading (frame-rate independent), never past it.
+	const float Step = Strength * CameraRecenterMaxSpeed * DeltaSeconds;
+	const float Limited = FMath::Sign(Step) * FMath::Min(FMath::Abs(Step), FMath::Abs(RawLookAngle));
+
+	FRotator ControlRot = Controller->GetControlRotation();
+	ControlRot.Yaw -= Limited;
+	Controller->SetControlRotation(ControlRot);
+}
+
+void AHorseCharacter::AddSmallForwardMomentum(float DeltaSeconds)
+{
+	const bool bExplicitInput = (GFrameCounter - LastMoveInputFrame) <= 1;
+	const bool bReversing = FVector::DotProduct(GetVelocity(), GetActorForwardVector()) < -10.0f;
+	// Hysteresis: start above the threshold, keep going until below half of it.
+	const float Threshold = bMomentumActive ? MomentumAngleThreshold * 0.5f : MomentumAngleThreshold;
+	const bool bWantsMomentum = bEnableForwardMomentum && !bExplicitInput && !bReversing
+		&& FMath::Abs(LookAngleDamp) > Threshold;
+	bMomentumActive = bWantsMomentum;
+
+	if (!bWantsMomentum)
+	{
+		ForwardMomentum = FMath::FInterpTo(ForwardMomentum, 0.0f, DeltaSeconds, MomentumReleaseSpeed);
+		return;
+	}
+
+	// Momentum is always a walk (never sprint), and the target may still be ReverseSpeed from earlier input.
+	TargetMaxSpeed = WalkSpeed;
+
+	ForwardMomentum = FMath::FInterpTo(ForwardMomentum, 1.0f, DeltaSeconds, MomentumInterpSpeed);
+
+	// Turn toward the camera so the horse walks an arc instead of straight ahead.
+	const float NewYaw = FMath::FixedTurn(GetActorRotation().Yaw, Controller->GetControlRotation().Yaw,
+		GetEffectiveTurnRate() * MomentumTurnRateScale * DeltaSeconds);
+	SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
+
+	AddMovementInput(GetActorForwardVector(), ForwardMomentum * MomentumInputScale);
 }
 
 void AHorseCharacter::OnLook(const FInputActionValue& Value)
 {
 	const FVector2D Input = Value.Get<FVector2D>();
-	AddControllerYawInput(Input.X);
-	AddControllerPitchInput(Input.Y);
+	if (!Input.IsNearlyZero(0.02f) && GetWorld()) LastLookInputTime = GetWorld()->GetTimeSeconds();
+
+	float Yaw = Input.X;
+	if (bClampLookYawInput)
+	{
+		// Limit how far a single frame of mouse movement can turn the camera. Scaled by frame time so the
+		// limit is a turn *speed* (same at any fps), not a per-frame count.
+		const float FrameScale = (bScaleLookClampByFrameTime && GetWorld()) ? GetWorld()->GetDeltaSeconds() * 60.0f : 1.0f;
+		const float Limit = MaxLookYawInput * FrameScale;
+		Yaw = FMath::Clamp(Yaw, -Limit, Limit);
+	}
+
+	AddControllerYawInput(Yaw * LookYawMultiplier);
+	AddControllerPitchInput(Input.Y * LookPitchMultiplier);
 }
 
 void AHorseCharacter::OnSprintStarted(const FInputActionValue& Value) { SetSprinting(true); }
