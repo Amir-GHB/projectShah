@@ -700,10 +700,22 @@ void UClimbRuntimeComponent::UpdateSmoothedAnimationState(const float DeltaTime)
     }
 
     SmoothedReleaseTime += DeltaTime;
-    Out.Direction = FMath::Vector2DInterpTo(
-        Out.Direction, FVector2D::ZeroVector, DeltaTime, DirectionReleaseInterpSpeed);
 
-    if (Out.Direction.Size() <= DirectionReleaseThreshold || SmoothedReleaseTime >= MaxReleaseHoldTime)
+    // When the player is holding climb input and another traversal can follow,
+    // shorten only this inter-move release. A doubled interp speed gives an
+    // approximately half-duration exponential ease-out, while halving the
+    // safety cap keeps the fallback consistent with that faster transition.
+    const bool bPreparingConsecutiveMove =
+        RuntimeState == EClimbRuntimeState::Attached && !ClimbInput.IsNearlyZero();
+    const float ReleaseSpeed = DirectionReleaseInterpSpeed
+        * (bPreparingConsecutiveMove ? 2.0f : 1.0f);
+    const float ReleaseTimeLimit = MaxReleaseHoldTime
+        * (bPreparingConsecutiveMove ? 0.5f : 1.0f);
+
+    Out.Direction = FMath::Vector2DInterpTo(
+        Out.Direction, FVector2D::ZeroVector, DeltaTime, ReleaseSpeed);
+
+    if (Out.Direction.Size() <= DirectionReleaseThreshold || SmoothedReleaseTime >= ReleaseTimeLimit)
     {
         Out.MovementType = EClimbMovementType::None;
         Out.Direction = FVector2D::ZeroVector;
