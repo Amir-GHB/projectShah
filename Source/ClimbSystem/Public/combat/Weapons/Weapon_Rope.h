@@ -13,6 +13,7 @@ class UAnimSequenceBase;
 class UStaticMesh;
 class UStaticMeshComponent;
 class AEnemyCharacter;
+class ARopePullHandle;
 
 /**
  * Code-driven thrown rope weapon. The hand is a fixed simulation anchor while
@@ -40,7 +41,7 @@ public:
 	void BeginSwingVisual(float TotalDuration);
 	void EndSwingVisual();
 	void CancelSwingBeforeRelease();
-	bool IsRopeLifecycleActive() const { return bSimulatingRope || bIsExtending || bIsPullingTarget || bIsRetracting; }
+	bool IsRopeLifecycleActive() const { return bSimulatingRope || bIsExtending || bIsPullingTarget || bIsPullingHandle || bIsRetracting; }
 	/** Resets a previous missed/unattached throw so a new aim attempt can start. */
 	bool PrepareForNewAim();
 	void ReleaseRope(const UAnimSequenceBase* SourceAnimation);
@@ -186,6 +187,45 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rope|Held Visual", meta = (ClampMin = "0.01", ClampMax = "3.0"))
 	float SwingBlendOutTime = 0.35f;
 
+	// ------------------------------------------------------------------
+	// Ropeable handles / levers
+	// ------------------------------------------------------------------
+
+	/** Played on the character while the rope is attached to a handle. Fitted to the handle's open duration. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Handle")
+	TObjectPtr<UAnimMontage> HandlePullMontage = nullptr;
+
+	/** Optional mounted version. Without one, nothing is played while mounted. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Handle")
+	TObjectPtr<UAnimMontage> MountedHandlePullMontage = nullptr;
+
+	/** Speed the montage up or down so it lasts exactly as long as the handle takes to open. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Handle")
+	bool bFitHandlePullMontageToDuration = true;
+
+	/** Limits for the fitted montage play rate. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Handle", meta = (ClampMin = "0.1", ClampMax = "1.0"))
+	float MinHandlePullPlayRate = 0.5f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Handle", meta = (ClampMin = "1.0", ClampMax = "4.0"))
+	float MaxHandlePullPlayRate = 2.0f;
+
+	/** Half-angle of the forgiving aiming cone for handles, in degrees. Makes small levers easy to target. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Handle", meta = (ClampMin = "0.0", ClampMax = "45.0"))
+	float HandleAimAssistHalfAngle = 6.0f;
+
+	/** Hold the character in place while pulling a handle, so the stretched rope cannot be walked away from. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Handle")
+	bool bLockMovementWhilePullingHandle = true;
+
+	/** How fast the loose rope pulls straight and taut once it has caught a handle. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Handle", meta = (ClampMin = "1.0"))
+	float HandleRopeTautenSpeed = 14.0f;
+
+	/** The rope lets go if the hand ends up further than MaxRopeLength times this from the handle. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Handle", meta = (ClampMin = "1.0"))
+	float HandleRopeBreakDistanceScale = 1.15f;
+
 	/** World-independent scale applied to the hook mesh component. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Rope|Visual")
 	FVector HookScale = FVector::OneVector;
@@ -322,6 +362,11 @@ private:
 
 	TWeakObjectPtr<AEnemyCharacter> PullTarget;
 	bool bIsPullingTarget = false;
+
+	TWeakObjectPtr<ARopePullHandle> PullHandle;
+	bool bIsPullingHandle = false;
+	bool bHandleMovementLocked = false;
+	TWeakObjectPtr<UAnimMontage> ActiveHandlePullMontage;
 	bool bIsRetracting = false;
 	float RetractionLength = 0.0f;
 	FVector RetractionDirection = FVector::ForwardVector;
@@ -353,6 +398,11 @@ private:
 	void BeginTargetPull(AEnemyCharacter* Target);
 	void UpdateTargetPull(float DeltaSeconds);
 	void BeginRopeRetraction();
+	ARopePullHandle* FindRopeHandleTarget(const FVector& ViewLocation, const FVector& ViewDirection, float MaxDistance) const;
+	bool TryBeginHandlePull();
+	void BeginHandlePull(ARopePullHandle* Handle);
+	void UpdateHandlePull(float DeltaSeconds);
+	void EndHandlePull(bool bStopMontage);
 	void UpdateRopeRetraction(float DeltaSeconds);
 	AActor* GetTargetingActor() const;
 	void InitializeRopeSimulation(const FVector& Direction, const FVector& AimLocation, bool bHasAimLocation);
@@ -373,5 +423,5 @@ private:
 	void HideSwingRopeComponents();
 	bool GetLeftHandRopeLocation(FVector& OutLocation);
 	float GetHeldRopeDangleLength() const;
-	bool ResolveThrowDirection(FVector& OutDirection, FVector& OutAimLocation, AEnemyCharacter*& OutTarget) const;
+	bool ResolveThrowDirection(FVector& OutDirection, FVector& OutAimLocation, AEnemyCharacter*& OutTarget, ARopePullHandle*& OutHandle) const;
 };

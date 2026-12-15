@@ -22,6 +22,9 @@
 #include "combat/CombatCharacterBase.h"
 #include "combat/DamageHandlerComponent.h"
 #include "combat/CombatTargetingComponent.h"
+#include "combat/RopePullHandle.h"
+#include "Animation/AnimInstance.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 AWeapon_Rope::AWeapon_Rope()
 {
@@ -193,7 +196,7 @@ bool AWeapon_Rope::PrepareForNewAim()
 	// PullTarget is assigned when the throw starts, not when it actually
 	// catches. Only the active pull/retraction phases prove that a target was
 	// physically acquired. An in-flight or blocked throw can be discarded.
-	if (bIsPullingTarget || bIsRetracting || !bSimulatingRope)
+	if (bIsPullingTarget || bIsPullingHandle || bIsRetracting || !bSimulatingRope)
 	{
 		return false;
 	}
@@ -291,7 +294,8 @@ void AWeapon_Rope::ReleaseRope(const UAnimSequenceBase* SourceAnimation)
 	FVector Direction;
 	FVector AimLocation;
 	AEnemyCharacter* SelectedTarget = nullptr;
-	if (!ResolveThrowDirection(Direction, AimLocation, SelectedTarget))
+	ARopePullHandle* SelectedHandle = nullptr;
+	if (!ResolveThrowDirection(Direction, AimLocation, SelectedTarget, SelectedHandle))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[AWeapon_Rope] Could not resolve a valid throw direction."));
 		if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
@@ -305,6 +309,7 @@ void AWeapon_Rope::ReleaseRope(const UAnimSequenceBase* SourceAnimation)
 	// target is now based on the deployed endpoint reaching this aim point,
 	// not on a broad collision sweep discovering an enemy by accident.
 	PullTarget = SelectedTarget;
+	PullHandle = SelectedHandle;
 	bSwingActive = false;
 	bRestoreAimCameraWhenRopeLifecycleEnds = false;
 	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
@@ -326,7 +331,8 @@ void AWeapon_Rope::ReleaseRope(const UAnimSequenceBase* SourceAnimation)
 bool AWeapon_Rope::ResolveThrowDirection(
 	FVector& OutDirection,
 	FVector& OutAimLocation,
-	AEnemyCharacter*& OutTarget) const
+	AEnemyCharacter*& OutTarget,
+	ARopePullHandle*& OutHandle) const
 {
 	ACharacter* Character = OwningCharacter.Get();
 	UWorld* World = GetWorld();
@@ -388,6 +394,7 @@ bool AWeapon_Rope::ResolveThrowDirection(
 	}
 
 	OutTarget = nullptr;
+	OutHandle = nullptr;
 
 	if (bUseNonAimTargeting)
 	{
@@ -499,10 +506,22 @@ bool AWeapon_Rope::ResolveThrowDirection(
 		}
 	}
 
+	// Enemies take priority. With no enemy, aim at a ropeable handle if one is
+	// under the crosshair or inside the small aim-assist cone. An open handle is
+	// never offered again.
+	if (!IsValid(OutTarget))
+	{
+		OutHandle = FindRopeHandleTarget(ViewLocation, ViewDirection, SafeMaximum);
+		if (IsValid(OutHandle))
+		{
+			OutAimLocation = OutHandle->GetRopeAttachLocation();
+		}
+	}
+
 	// If the optional cone search found nobody, keep the throw functional as a
 	// free throw along the view ray. In non-aim mode, do not silently fall back
 	// to the old precise-target acquisition path.
-	if (!IsValid(OutTarget))
+	if (!IsValid(OutTarget) && !IsValid(OutHandle))
 	{
 		FCollisionQueryParams AimParams(SCENE_QUERY_STAT(RopeAimTrace), true, Character);
 		AimParams.AddIgnoredActor(this);
@@ -730,6 +749,12 @@ void AWeapon_Rope::TickRopeLifecycle(float DeltaSeconds)
 		return;
 	}
 
+	if (bIsPullingHandle)
+	{
+		UpdateHandlePull(DeltaSeconds);
+		return;
+	}
+
 	if (!bSimulatingRope || ParticlePositions.Num() < 2 || !GetWorld())
 	{
 		const FVector IdleAnchor = GetActorLocation();
@@ -766,6 +791,12 @@ void AWeapon_Rope::TickRopeLifecycle(float DeltaSeconds)
 	if (TryBeginTargetPull())
 	{
 		UpdateTargetPull(DeltaSeconds);
+		return;
+	}
+
+	if (TryBeginHandlePull())
+	{
+		UpdateHandlePull(DeltaSeconds);
 		return;
 	}
 
@@ -1112,7 +1143,7 @@ void AWeapon_Rope::UpdateTargetPull(float DeltaSeconds)
 
 void AWeapon_Rope::BeginRopeRetraction()
 {
-	if (!bIsPullingTarget)
+	if (!bIsPullingTarget && !bIsPullingHandle)
 	{
 		return;
 	}
@@ -1133,6 +1164,12 @@ void AWeapon_Rope::BeginRopeRetraction()
 	bIsRetracting = RetractionLength > KINDA_SMALL_NUMBER;
 	PullTarget.Reset();
 	bIsExtending = false;
+
+	// The handle keeps turning on its own. Only the rope's part is over: let the
+	// character go and contract the rope.
+	bIsPullingHandle = false;
+	PullHandle.Reset();
+	EndHandlePull(true);
 
 	if (!bIsRetracting)
 	{
@@ -1183,6 +1220,9 @@ void AWeapon_Rope::ResetRopeVisual()
 		Target->EndRopePull();
 	}
 	PullTarget.Reset();
+	EndHandlePull(true);
+	PullHandle.Reset();
+	bIsPullingHandle = false;
 	ThrowAimLocation = FVector::ZeroVector;
 	bHasThrowAimLocation = false;
 	bIsPullingTarget = false;
@@ -2116,4 +2156,304 @@ void AWeapon_Rope::UpdateHeldRope(float DeltaSeconds)
 	bSwingHookInitialized = true;
 
 	RenderHeldSwingRope();
+}
+
+
+// =====================================================================
+// Ropeable handles / levers
+// =====================================================================
+
+ARopePullHandle* AWeapon_Rope::FindRopeHandleTarget(
+	const FVector& ViewLocation, const FVector& ViewDirection, float MaxDistance) const
+{
+	UWorld* World = GetWorld();
+	ACharacter* Character = OwningCharacter.Get();
+	if (!World || !IsValid(Character) || ViewDirection.IsNearlyZero())
+	{
+		return nullptr;
+	}
+
+	const FVector Anchor = GetActorLocation();
+	const float MaxDistanceSquared = FMath::Square(MaxDistance);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(RopeHandleAim), true, Character);
+	Params.AddIgnoredActor(this);
+
+	// 1) Exact: whatever the crosshair is on.
+	FHitResult Hit;
+	if (World->LineTraceSingleByChannel(
+		Hit, ViewLocation, ViewLocation + ViewDirection * 10000.0f, ECC_Visibility, Params)
+		&& Hit.bBlockingHit)
+	{
+		ARopePullHandle* Handle = Cast<ARopePullHandle>(Hit.GetActor());
+		if (IsValid(Handle) && Handle->CanBeRoped()
+			&& FVector::DistSquared(Anchor, Handle->GetRopeAttachLocation()) <= MaxDistanceSquared)
+		{
+			return Handle;
+		}
+	}
+
+	// 2) Forgiving: the best handle inside a small cone, with a clear view of it.
+	const float HalfAngle = bUseNonAimTargeting
+		? FMath::Max(NonAimTargetingHalfAngle, HandleAimAssistHalfAngle) : HandleAimAssistHalfAngle;
+	const float MinimumDot = FMath::Cos(FMath::DegreesToRadians(FMath::Clamp(HalfAngle, 0.0f, 60.0f)));
+	const FVector AimDirection = ViewDirection.GetSafeNormal();
+
+	ARopePullHandle* Best = nullptr;
+	float BestDot = MinimumDot;
+	for (TActorIterator<ARopePullHandle> It(World); It; ++It)
+	{
+		ARopePullHandle* Candidate = *It;
+		if (!IsValid(Candidate) || !Candidate->CanBeRoped())
+		{
+			continue;
+		}
+
+		const FVector Point = Candidate->GetRopeAttachLocation();
+		const FVector ToCandidate = Point - ViewLocation;
+		if (FVector::DistSquared(Anchor, Point) > MaxDistanceSquared || ToCandidate.IsNearlyZero())
+		{
+			continue;
+		}
+
+		const float Dot = FVector::DotProduct(AimDirection, ToCandidate.GetSafeNormal());
+		if (Dot < BestDot)
+		{
+			continue;
+		}
+
+		FHitResult Los;
+		if (World->LineTraceSingleByChannel(Los, ViewLocation, Point, ECC_Visibility, Params)
+			&& Los.GetActor() != Candidate)
+		{
+			continue;
+		}
+
+		Best = Candidate;
+		BestDot = Dot;
+	}
+	return Best;
+}
+
+bool AWeapon_Rope::TryBeginHandlePull()
+{
+	ARopePullHandle* Handle = PullHandle.Get();
+	if (!IsValid(Handle) || !GetWorld() || ParticlePositions.Num() < 2)
+	{
+		return false;
+	}
+
+	if (!Handle->CanBeRoped())
+	{
+		// Opened (or disabled) while the rope was in flight: just a normal throw now.
+		PullHandle.Reset();
+		return false;
+	}
+
+	int32 LastDeployedIndex = INDEX_NONE;
+	for (int32 Index = 0; Index < bParticleDeployed.Num(); ++Index)
+	{
+		if (bParticleDeployed[Index]) LastDeployedIndex = Index;
+		else break;
+	}
+	if (LastDeployedIndex < 1) return false;
+
+	// Same idea as catching an enemy: the deployed rope has to reach the point
+	// the throw was aimed at.
+	const FVector AttachPoint = Handle->GetRopeAttachLocation();
+	const float SegmentRestLength = FMath::Max(
+		1.0f, MaxRopeLength / FMath::Max(1, ParticlePositions.Num() - 1));
+	const float CatchRadius = FMath::Max(Handle->RopeCatchRadius, RopeCollisionRadius * 4.0f)
+		+ SegmentRestLength * 0.5f;
+
+	int32 ClosestIndex = INDEX_NONE;
+	float ClosestDistanceSquared = TNumericLimits<float>::Max();
+	for (int32 Index = 1; Index <= LastDeployedIndex; ++Index)
+	{
+		const float D = FVector::DistSquared(ParticlePositions[Index], AttachPoint);
+		if (D < ClosestDistanceSquared)
+		{
+			ClosestDistanceSquared = D;
+			ClosestIndex = Index;
+		}
+	}
+	if (ClosestIndex == INDEX_NONE || ClosestDistanceSquared > FMath::Square(CatchRadius))
+	{
+		return false;
+	}
+
+	// No catching through walls.
+	FCollisionQueryParams LosParams(SCENE_QUERY_STAT(RopeHandleCatchLOS), false, this);
+	LosParams.AddIgnoredActor(Handle);
+	if (OwningCharacter.IsValid())
+	{
+		LosParams.AddIgnoredActor(OwningCharacter.Get());
+	}
+	FHitResult LosHit;
+	if (GetWorld()->LineTraceSingleByChannel(
+		LosHit, ParticlePositions[ClosestIndex], AttachPoint, RopeTraceChannel, LosParams))
+	{
+		return false;
+	}
+
+	BeginHandlePull(Handle);
+	return bIsPullingHandle;
+}
+
+void AWeapon_Rope::BeginHandlePull(ARopePullHandle* Handle)
+{
+	if (!IsValid(Handle) || bIsPullingHandle)
+	{
+		return;
+	}
+
+	// This starts the handle's own rotation. From here on the handle is
+	// autonomous; the rope only waits for it to finish.
+	if (!Handle->BeginRopePull(OwningCharacter.Get()))
+	{
+		PullHandle.Reset();
+		return;
+	}
+
+	PullHandle = Handle;
+	bIsPullingHandle = true;
+	bIsExtending = false;
+	for (int32 Index = 0; Index < bParticleDeployed.Num(); ++Index)
+	{
+		bParticleDeployed[Index] = true;
+	}
+
+	ACharacter* Character = OwningCharacter.Get();
+	bool bMounted = false;
+	if (ACombatCharacterBase* CombatCharacter = Cast<ACombatCharacterBase>(Character))
+	{
+		bMounted = CombatCharacter->RidingComponent && CombatCharacter->RidingComponent->IsMounted();
+	}
+
+	// Pull animation, fitted to the handle's open duration so they end together.
+	UAnimMontage* Montage = bMounted ? MountedHandlePullMontage.Get() : HandlePullMontage.Get();
+	if (IsValid(Character) && IsValid(Montage) && IsValid(Character->GetMesh()))
+	{
+		if (UAnimInstance* Anim = Character->GetMesh()->GetAnimInstance())
+		{
+			float PlayRate = 1.0f;
+			const float Duration = Handle->GetPullDuration();
+			if (bFitHandlePullMontageToDuration && Duration > 0.05f)
+			{
+				PlayRate = FMath::Clamp(
+					Montage->GetPlayLength() / Duration, MinHandlePullPlayRate, MaxHandlePullPlayRate);
+			}
+			if (Anim->Montage_Play(Montage, PlayRate) > 0.0f)
+			{
+				ActiveHandlePullMontage = Montage;
+			}
+		}
+	}
+
+	// Hold the character in place, so the stretched rope cannot be walked away from.
+	if (bLockMovementWhilePullingHandle && !bMounted && IsValid(Character))
+	{
+		if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+		{
+			if (Movement->IsMovingOnGround())
+			{
+				Movement->StopMovementImmediately();
+				Movement->DisableMovement();
+				bHandleMovementLocked = true;
+			}
+		}
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[AWeapon_Rope] Caught handle %s. Pull animation fitted to %.2fs."),
+		*GetNameSafe(Handle), Handle->GetPullDuration());
+}
+
+void AWeapon_Rope::UpdateHandlePull(float DeltaSeconds)
+{
+	ARopePullHandle* Handle = PullHandle.Get();
+	if (!IsValid(Handle))
+	{
+		ResetRopeVisual();
+		return;
+	}
+
+	const FVector Anchor = GetActorLocation();
+	const FVector AttachPoint = Handle->GetRopeAttachLocation();
+
+	// The handle turns on its own. When it has finished, or if the rope is
+	// stretched further than it can reach, the rope's part is over: contract.
+	const bool bHandleFinished = Handle->IsOpen();
+	const bool bOverstretched = FVector::Dist(Anchor, AttachPoint)
+		> MaxRopeLength * FMath::Max(1.0f, HandleRopeBreakDistanceScale);
+	if (bHandleFinished || bOverstretched)
+	{
+		BeginRopeRetraction();
+		return;
+	}
+
+	if (ParticlePositions.Num() > 0)
+	{
+		ParticlePositions[0] = Anchor;
+		PreviousParticlePositions[0] = Anchor;
+	}
+
+	// Stretched: every particle is pulled onto the straight line between the
+	// hand and the handle. The end is snapped to the attach point, which turns
+	// with the handle, so the rope follows the lever through its whole swing.
+	const int32 LastIndex = ParticlePositions.Num() - 1;
+	for (int32 Index = 1; Index <= LastIndex; ++Index)
+	{
+		if (!bParticleDeployed.IsValidIndex(Index) || !bParticleDeployed[Index]) break;
+		const float Alpha = static_cast<float>(Index) / static_cast<float>(LastIndex);
+		const FVector Desired = FMath::Lerp(Anchor, AttachPoint, Alpha);
+		ParticlePositions[Index] = FMath::VInterpTo(
+			ParticlePositions[Index], Desired, DeltaSeconds, FMath::Max(0.1f, HandleRopeTautenSpeed));
+		PreviousParticlePositions[Index] = ParticlePositions[Index];
+	}
+	if (bParticleDeployed.IsValidIndex(LastIndex) && bParticleDeployed[LastIndex])
+	{
+		ParticlePositions[LastIndex] = AttachPoint;
+		PreviousParticlePositions[LastIndex] = AttachPoint;
+	}
+
+	RopeStartLocation = Anchor;
+	RopeEndLocation = AttachPoint;
+	UpdateRopeVisual();
+}
+
+void AWeapon_Rope::EndHandlePull(bool bStopMontage)
+{
+	ACharacter* Character = OwningCharacter.Get();
+
+	if (bStopMontage)
+	{
+		UAnimMontage* Montage = ActiveHandlePullMontage.Get();
+		if (IsValid(Character) && IsValid(Character->GetMesh()) && IsValid(Montage))
+		{
+			if (UAnimInstance* Anim = Character->GetMesh()->GetAnimInstance())
+			{
+				if (Anim->Montage_IsPlaying(Montage))
+				{
+					Anim->Montage_Stop(0.2f, Montage);
+				}
+			}
+		}
+	}
+	ActiveHandlePullMontage.Reset();
+
+	if (bHandleMovementLocked)
+	{
+		bHandleMovementLocked = false;
+		if (IsValid(Character))
+		{
+			if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+			{
+				// Only undo our own lock, and never bring a dead character back to life.
+				const UDamageHandlerComponent* Damage = Character->FindComponentByClass<UDamageHandlerComponent>();
+				if (Movement->MovementMode == MOVE_None && !(Damage && Damage->bIsDead))
+				{
+					Movement->SetMovementMode(MOVE_Walking);
+				}
+			}
+		}
+	}
 }
