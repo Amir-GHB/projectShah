@@ -62,7 +62,9 @@ void AMirrorPuzzleLightSource::NotifyMirrorTransformChanged(AMirrorPuzzleMirror*
 
 bool AMirrorPuzzleLightSource::GetFinalTargetWorldLocation(FVector& OutLocation) const
 {
-	if (bUseFinalTargetActor)
+	// An assigned actor reference takes precedence. The explicit flag is useful
+	// when a missing actor reference should be treated as an invalid setup.
+	if (IsValid(FinalTarget) || bUseFinalTargetActor)
 	{
 		if (!IsValid(FinalTarget))
 		{
