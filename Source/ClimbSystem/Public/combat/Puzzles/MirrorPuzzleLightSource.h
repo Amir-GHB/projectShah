@@ -5,6 +5,7 @@
 #include "MirrorPuzzleLightSource.generated.h"
 
 class AMirrorPuzzleMirror;
+class AMirrorPuzzleLightSource;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class USceneComponent;
