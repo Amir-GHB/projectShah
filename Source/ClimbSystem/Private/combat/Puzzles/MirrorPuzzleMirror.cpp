@@ -14,6 +14,7 @@ AMirrorPuzzleMirror::AMirrorPuzzleMirror()
 
 	MirrorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MirrorMesh"));
 	MirrorMesh->SetupAttachment(SceneRoot);
+	MirrorMesh->SetMobility(EComponentMobility::Movable);
 	MirrorMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 
 	IncomingBeamPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("IncomingBeamPoint"));
