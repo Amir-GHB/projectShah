@@ -6,6 +6,7 @@
 
 class AMirrorPuzzleMirror;
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class USceneComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -109,7 +110,6 @@ private:
 	void FadeUnusedBeamSegments();
 	void UpdateBeamOpacity(float DeltaSeconds);
 
-	UPROPERTY(Transient)
 	TArray<FBeamSegmentState> BeamSegments;
 
 	UPROPERTY(Transient)
