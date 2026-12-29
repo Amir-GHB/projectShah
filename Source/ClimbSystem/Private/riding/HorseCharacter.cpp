@@ -2,6 +2,7 @@
 
 #include "riding/HorseCharacter.h"
 #include "riding/HorseWeaponStashComponent.h"
+#include "riding/HorseThreatAwarenessComponent.h"
 #include "riding/RidingComponent.h"
 #include "combat/CombatComponent.h"
 #include "combat/CombatCharacterBase.h"
@@ -23,6 +24,8 @@ AHorseCharacter::AHorseCharacter()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = true;
 	WeaponStashComponent = CreateDefaultSubobject<UHorseWeaponStashComponent>(TEXT("WeaponStashComponent"));
+	ThreatAwarenessComponent = CreateDefaultSubobject<UHorseThreatAwarenessComponent>(TEXT("ThreatAwarenessComponent"));
+	ThreatAwarenessComponent->SetupAttachment(RootComponent);
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("HorseCameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
