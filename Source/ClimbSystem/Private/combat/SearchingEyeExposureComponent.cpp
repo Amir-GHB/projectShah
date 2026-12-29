@@ -96,6 +96,7 @@ void USearchingEyeExposureComponent::ApplyExposureDamage()
 	DamageInfo.PoiseDamage = 0.0f;
 	DamageInfo.KnockbackImpulse = 0.0f;
 	DamageInfo.DamageCategory = EDamageCategory::Physical;
+	DamageInfo.bSuppressHitReaction = true;
 	DamageInfo.DamageCauser = ActiveSourceEye;
 	DamageInfo.DamageDirection = (Victim->GetActorLocation()
 		- ActiveSourceEye->GetActorLocation()).GetSafeNormal();
