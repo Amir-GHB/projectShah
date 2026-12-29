@@ -18,6 +18,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/SphereComponent.h"
 
 AHorseCharacter::AHorseCharacter()
 {
@@ -25,7 +26,7 @@ AHorseCharacter::AHorseCharacter()
 	PrimaryActorTick.bStartWithTickEnabled = true;
 	WeaponStashComponent = CreateDefaultSubobject<UHorseWeaponStashComponent>(TEXT("WeaponStashComponent"));
 	ThreatAwarenessComponent = CreateDefaultSubobject<UHorseThreatAwarenessComponent>(TEXT("ThreatAwarenessComponent"));
-	ThreatAwarenessComponent->SetupAttachment(RootComponent);
+	ThreatAwarenessComponent->DetectionSphere->SetupAttachment(RootComponent);
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("HorseCameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
