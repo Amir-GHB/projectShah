@@ -20,6 +20,8 @@
 
 #include "combat/DamageHandlerComponent.h"
 
+#include "combat/SearchingEyeExposureComponent.h"
+
 #include "combat/DamageReactionComponent.h"
 
 #include "combat/ThrowableTreeActor.h"
@@ -67,6 +69,8 @@ ACombatCharacterBase::ACombatCharacterBase()
 	CombatComponent = CreateDefaultSubobject<UCombatComponent>(TEXT("CombatComponent"));
 
 	DamageHandlerComponent = CreateDefaultSubobject<UDamageHandlerComponent>(TEXT("DamageHandlerComponent"));
+
+	SearchingEyeExposureComponent = CreateDefaultSubobject<USearchingEyeExposureComponent>(TEXT("SearchingEyeExposureComponent"));
 
 	InteractionComponent = CreateDefaultSubobject<UInteractionComponent>(TEXT("InteractionComponent"));
 
