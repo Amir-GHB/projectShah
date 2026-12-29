@@ -203,7 +203,7 @@ void ASearchingEye::UpdateVisionVisualization()
 	// The engine cone points along local +Z. Rotate it so its tip sits at the eye
 	// and its broad end reaches the configured vision range along local +X.
 	VisionVolume->SetRelativeLocation(FVector(SafeRange * 0.5f, 0.0f, 0.0f));
-	VisionVolume->SetRelativeRotation(FRotator(90.0f, 0.0f, 0.0f));
+	VisionVolume->SetRelativeRotation(FRotator(-90.0f, 0.0f, 0.0f));
 	VisionVolume->SetRelativeScale3D(FVector(
 		Radius / 50.0f, Radius / 50.0f, SafeRange / 100.0f));
 
