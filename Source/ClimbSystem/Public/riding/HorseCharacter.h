@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "riding/RidingTypes.h"
+#include "riding/HorseThreatAwarenessComponent.h"
 #include "HorseCharacter.generated.h"
 
 class USpringArmComponent;
@@ -36,6 +37,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Horse|Stash")
 	TObjectPtr<UHorseWeaponStashComponent> WeaponStashComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Horse|Awareness")
+	TObjectPtr<UHorseThreatAwarenessComponent> ThreatAwarenessComponent;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Horse|Riding")
 	FName RiderAttachSocketName = TEXT("Rider_Socket");
