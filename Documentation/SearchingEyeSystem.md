@@ -32,7 +32,7 @@ The cone is a temporary stand-in and can later be replaced by a Niagara system o
 
 ## Cover and collision
 
-Columns and other cover must block the `Visibility` trace channel. The player character must block Visibility so the trace can terminate on the player. The eye checks the player's upper torso point. If a column blocks that trace, detection progress resets immediately.
+Columns and other cover must block the `Visibility` trace channel. The trace targets the player's upper torso. A clear trace is considered visible; if the trace hits the player, that is also considered visible. Columns and other cover must block Visibility. If a column blocks that trace, detection progress resets immediately.
 
 ## Gameplay behavior
 
