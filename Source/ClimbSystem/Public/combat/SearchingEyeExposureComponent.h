@@ -60,7 +60,6 @@ private:
 	TEnumAsByte<EMovementMode> PreviousMovementMode = MOVE_Walking;
 	uint8 PreviousCustomMovementMode = 0;
 	bool bIsCaught = false;
-	float RemainingCaptureTime = 0.0f;
 	float DamagePerTick = 0.0f;
 
 	void ApplyExposureDamage();
