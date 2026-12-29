@@ -126,7 +126,8 @@ void USearchingEyeExposureComponent::EndCaughtSequence()
 	bIsCaught = false;
 
 	if (IsValid(CachedMovementComponent)
-		&& CachedMovementComponent->MovementMode == MOVE_None)
+		&& CachedMovementComponent->MovementMode == MOVE_None
+		&& (!IsValid(CachedDamageHandler) || !CachedDamageHandler->bIsDead))
 	{
 		CachedMovementComponent->SetMovementMode(
 			PreviousMovementMode, PreviousCustomMovementMode);
