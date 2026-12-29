@@ -26,6 +26,8 @@ class UDamageHandlerComponent;
 
 class UDamageReactionComponent;
 
+class USearchingEyeExposureComponent;
+
 class UInputMappingContext;
 
 class UInputAction;
@@ -83,6 +85,9 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 
 	TObjectPtr<UDamageHandlerComponent> DamageHandlerComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Stealth")
+	TObjectPtr<USearchingEyeExposureComponent> SearchingEyeExposureComponent;
 
 
 
