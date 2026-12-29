@@ -33,7 +33,7 @@ ASearchingEye::ASearchingEye()
 	VisionVolume->SetupAttachment(EyePivot);
 	VisionVolume->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	VisionVolume->SetCastShadow(false);
-	VisionVolume->SetRelativeRotation(FRotator(90.0f, 0.0f, 0.0f));
+	VisionVolume->SetRelativeRotation(FRotator(-90.0f, 0.0f, 0.0f));
 	VisionVolume->SetVisibility(false);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(
@@ -182,9 +182,9 @@ void ASearchingEye::UpdatePlayerDetection(float DeltaSeconds)
 		return;
 	}
 
+	bTriggeredForCurrentExposure = true;
 	if (Exposure->BeginCaughtSequence(this, CaptureDuration, DamagePerTick, DamageInterval))
 	{
-		bTriggeredForCurrentExposure = true;
 		OnPlayerDetected.Broadcast(PlayerCharacter);
 	}
 }
