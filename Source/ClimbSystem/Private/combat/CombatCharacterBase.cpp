@@ -881,6 +881,8 @@ void ACombatCharacterBase::OnNextWeaponTriggered(const FInputActionValue& Value)
 void ACombatCharacterBase::OnInteractTriggered(const FInputActionValue& Value)
 
 {
+	if (CombatComponent && CombatComponent->IsIncapacitated()) return;
+
 
 	if (InteractionComponent)
 
@@ -897,6 +899,8 @@ void ACombatCharacterBase::OnInteractTriggered(const FInputActionValue& Value)
 void ACombatCharacterBase::OnSecondaryInteractTriggered(const FInputActionValue& Value)
 
 {
+	if (CombatComponent && CombatComponent->IsIncapacitated()) return;
+
 
 	if (InteractionComponent)
 
@@ -1123,6 +1127,8 @@ void ACombatCharacterBase::OnMountTriggered(const FInputActionValue& Value)
 void ACombatCharacterBase::OnThrowNearbyActorTriggered(const FInputActionValue& Value)
 
 {
+	if (CombatComponent && CombatComponent->IsIncapacitated()) return;
+
 
 	if (!GetWorld() || IsValid(PendingThrowableActor) || (CombatComponent && (CombatComponent->CurrentCombatState == ECombatState::Dead
 

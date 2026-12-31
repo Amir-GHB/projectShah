@@ -106,6 +106,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Combat|Ranged")
 	void CancelAttackInput();
 
+	/** While true, attacks, aiming, guarding, parrying and weapon changes are ignored. */
+	void SetIncapacitated(bool bNewIncapacitated);
+	bool IsIncapacitated() const { return bIncapacitated; }
+
 	/** Returns the current animation snapshot, including live bow draw strength. */
 	UFUNCTION(BlueprintPure, Category = "Combat|Animation")
 	FCombatAnimationState GetAnimationState() const;
@@ -367,4 +371,7 @@ protected:
 	EMountedAttackSide ResolveMountedAttackSide() const;
 	UAnimMontage* GetConfiguredAttackComboMontage(const FWeaponConfig& Config) const;
 	const TArray<TObjectPtr<UAnimMontage>>& GetConfiguredIndividualAttackMontages(const FWeaponConfig& Config) const;
+
+private:
+	bool bIncapacitated = false;
 };

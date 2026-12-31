@@ -107,6 +107,7 @@ void UCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void UCombatComponent::EquipWeapon(EWeaponType NewWeaponType)
 {
+	if (bIncapacitated) return;
 	if (!OwningCharacter.IsValid() || CurrentCombatState == ECombatState::Dead ||
 		CurrentCombatState == ECombatState::Finishing || CurrentCombatState == ECombatState::Staggered) return;
 
@@ -391,6 +392,7 @@ void UCombatComponent::FinishWeaponSwap()
 
 void UCombatComponent::SwitchToNextWeapon()
 {
+	if (bIncapacitated) return;
 	if (ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
 	{
 		if (Character->HorseWeaponAccessComponent) Character->HorseWeaponAccessComponent->RefreshNearbyHorse();
@@ -417,6 +419,7 @@ AWeaponBase* UCombatComponent::GetWeapon(EWeaponType Type) const
 
 void UCombatComponent::HandleAttackInput()
 {
+	if (bIncapacitated) return;
 	if (CurrentWeaponType == EWeaponType::Rope)
 	{
 		if (RopeActionState != ERopeActionState::Ready || !bRopeAimInputHeld || bWeaponSwapActive
@@ -568,6 +571,7 @@ void UCombatComponent::HandleAICombatAttack(bool bHeavyAttack, UAnimMontage* Ove
 
 bool UCombatComponent::BeginRopeAim()
 {
+	if (bIncapacitated) return false;
 	if (CurrentWeaponType != EWeaponType::Rope || !IsValid(CurrentWeapon) || !OwningCharacter.IsValid()
 		|| !OwningCharacter->GetMesh() || bWeaponSwapActive || RopeActionState != ERopeActionState::None
 		|| (CurrentCombatState != ECombatState::Idle && CurrentCombatState != ECombatState::Recovering)
@@ -762,6 +766,20 @@ void UCombatComponent::CancelAttackInput()
 		Bow->CancelDraw();
 	}
 	SetCombatState(ECombatState::Idle);
+}
+
+void UCombatComponent::SetIncapacitated(bool bNewIncapacitated)
+{
+	if (bNewIncapacitated)
+	{
+		CancelAttackInput();
+		CancelRopeAction(true);
+		StopActiveAttack(true, true, 0.1f);
+		EndParryAttempt(false);
+		SetGuardMode(false);
+		ClearInputBuffer();
+	}
+	bIncapacitated = bNewIncapacitated;
 }
 
 bool UCombatComponent::StartNewCombo()
@@ -1371,6 +1389,7 @@ void UCombatComponent::SetNonCombatAnimation(bool bEnableNonCombatAnimation)
 
 void UCombatComponent::SetGuardMode(bool bEnableGuard)
 {
+	if (bEnableGuard && bIncapacitated) return;
 	if (!bEnableGuard)
 	{
 		bGuardInputHeld = false;
@@ -1447,6 +1466,7 @@ void UCombatComponent::SetGuardMode(bool bEnableGuard)
 
 bool UCombatComponent::BeginParryAttempt()
 {
+	if (bIncapacitated) return false;
 	if (!IsValid(CurrentWeapon) || !OwningCharacter.IsValid() ||
 		AnimationState.DefenseState != ECombatDefenseState::Guarding ||
 		CurrentCombatState == ECombatState::Dead || CurrentCombatState == ECombatState::Finishing ||

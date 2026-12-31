@@ -3,6 +3,10 @@
 #include "combat/SearchingEye.h"
 
 #include "combat/SearchingEyeExposureComponent.h"
+#include "combat/DamageHandlerComponent.h"
+#include "riding/HorseCharacter.h"
+#include "Components/SpotLightComponent.h"
+#include "DrawDebugHelpers.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -33,8 +37,17 @@ ASearchingEye::ASearchingEye()
 	VisionVolume->SetupAttachment(EyePivot);
 	VisionVolume->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	VisionVolume->SetCastShadow(false);
-	VisionVolume->SetRelativeRotation(FRotator(-90.0f, 0.0f, 0.0f));
+	VisionVolume->SetUsingAbsoluteScale(true);
 	VisionVolume->SetVisibility(false);
+
+	VisionLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("VisionLight"));
+	VisionLight->SetupAttachment(EyePivot);
+	VisionLight->SetMobility(EComponentMobility::Movable);
+	VisionLight->bUseInverseSquaredFalloff = false;
+	VisionLight->LightFalloffExponent = 1.0f;
+
+	// The light sits inside the eye, so the eye must not shadow it.
+	EyeMesh->SetCastShadow(false);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(
 		TEXT("/Engine/BasicShapes/Sphere.Sphere"));
@@ -59,18 +72,24 @@ void ASearchingEye::BeginPlay()
 	CurrentScanAngle = -FMath::Abs(ScanHalfAngle);
 	ScanDirection = 1.0f;
 	EndpointPauseRemaining = FMath::Max(0.0f, EndpointPauseDuration);
-	EyePivot->SetRelativeRotation(FRotator(0.0f, CurrentScanAngle, 0.0f));
+	CurrentPitch = ScanPitchDegrees;
+	ApplyAim();
 
-	if (VisionMaterial && VisionVolume)
+	if (VisionMaterial)
 	{
 		DynamicVisionMaterial = UMaterialInstanceDynamic::Create(VisionMaterial, this);
-		if (DynamicVisionMaterial)
-		{
-			VisionVolume->SetMaterial(0, DynamicVisionMaterial);
-			VisionVolume->SetVisibility(true);
-		}
+		VisionVolume->SetMaterial(0, DynamicVisionMaterial);
 	}
 
+	UpdateVisionVisualization();
+}
+
+void ASearchingEye::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+	// Preview the sight in the editor so the eye can be aimed while placing it.
+	EyePivot->SetRelativeRotation(FRotator(ScanPitchDegrees, 0.0f, 0.0f));
 	UpdateVisionVisualization();
 }
 
@@ -78,99 +97,158 @@ void ASearchingEye::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	UpdateSearchPattern(DeltaSeconds);
 	UpdatePlayerDetection(DeltaSeconds);
 	UpdateVisionVisualization();
 }
 
 void ASearchingEye::UpdateSearchPattern(float DeltaSeconds)
 {
+	const float Speed = FMath::Max(0.0f, ScanSpeedDegreesPerSecond);
+	CurrentPitch = FMath::FInterpConstantTo(CurrentPitch, ScanPitchDegrees, DeltaSeconds, Speed);
+
 	if (EndpointPauseRemaining > 0.0f)
 	{
 		EndpointPauseRemaining = FMath::Max(0.0f, EndpointPauseRemaining - DeltaSeconds);
-		return;
 	}
-
-	const float Limit = FMath::Abs(ScanHalfAngle);
-	CurrentScanAngle += ScanDirection * FMath::Max(0.0f, ScanSpeedDegreesPerSecond) * DeltaSeconds;
-
-	if (CurrentScanAngle >= Limit)
+	else
 	{
-		CurrentScanAngle = Limit;
-		ScanDirection = -1.0f;
-		EndpointPauseRemaining = FMath::Max(0.0f, EndpointPauseDuration);
-	}
-	else if (CurrentScanAngle <= -Limit)
-	{
-		CurrentScanAngle = -Limit;
-		ScanDirection = 1.0f;
-		EndpointPauseRemaining = FMath::Max(0.0f, EndpointPauseDuration);
+		// Move toward the endpoint, so the sweep resumes smoothly from wherever focusing left it.
+		const float Goal = ScanDirection * FMath::Abs(ScanHalfAngle);
+		CurrentScanAngle = FMath::FInterpConstantTo(CurrentScanAngle, Goal, DeltaSeconds, Speed);
+		if (FMath::IsNearlyEqual(CurrentScanAngle, Goal, 0.01f))
+		{
+			ScanDirection *= -1.0f;
+			EndpointPauseRemaining = FMath::Max(0.0f, EndpointPauseDuration);
+		}
 	}
 
-	EyePivot->SetRelativeRotation(FRotator(0.0f, CurrentScanAngle, 0.0f));
+	ApplyAim();
 }
 
-bool ASearchingEye::CanSeePlayer(ACharacter* PlayerCharacter) const
+void ASearchingEye::TurnToward(const FVector& Target, float DeltaSeconds)
 {
-	if (!IsValid(PlayerCharacter) || !IsValid(EyePivot))
+	const FRotator Desired = GetActorTransform().InverseTransformVectorNoScale(
+		Target - EyePivot->GetComponentLocation()).Rotation();
+	const float Step = FocusTurnSpeed * DeltaSeconds;
+
+	const float YawDelta = FMath::FindDeltaAngleDegrees(CurrentScanAngle, static_cast<float>(Desired.Yaw));
+	CurrentScanAngle = FMath::UnwindDegrees(CurrentScanAngle + FMath::Clamp(YawDelta, -Step, Step));
+	CurrentPitch = FMath::FInterpConstantTo(
+		CurrentPitch, static_cast<float>(Desired.Pitch), DeltaSeconds, FocusTurnSpeed);
+
+	ApplyAim();
+}
+
+void ASearchingEye::ApplyAim()
+{
+	EyePivot->SetRelativeRotation(FRotator(CurrentPitch, CurrentScanAngle, 0.0f));
+}
+
+float ASearchingEye::GetSafeHalfAngle() const
+{
+	// 80 degrees is the widest cone a spot light supports.
+	return FMath::Clamp(VisionHalfAngleDegrees, 1.0f, 80.0f);
+}
+
+bool ASearchingEye::CanSeePlayer(const ACharacter* Player, const ACharacter* PlayerPawn) const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !IsValid(Player) || !IsValid(PlayerPawn) || !IsValid(EyePivot))
 	{
 		return false;
 	}
 
-	FVector TargetLocation = PlayerCharacter->GetActorLocation();
-	if (const UCapsuleComponent* Capsule = PlayerCharacter->GetCapsuleComponent())
-	{
-		TargetLocation.Z += Capsule->GetScaledCapsuleHalfHeight() * 0.55f;
-	}
-
+	const FVector Forward = EyePivot->GetForwardVector();
 	const FVector EyeLocation = EyePivot->GetComponentLocation();
-	const FVector ToTarget = TargetLocation - EyeLocation;
-	const float DistanceSquared = ToTarget.SizeSquared();
-	if (DistanceSquared > FMath::Square(FMath::Max(0.0f, VisionRange))
-		|| DistanceSquared <= KINDA_SMALL_NUMBER)
+	const FVector TraceStart = EyeLocation + Forward * TraceStartOffset;
+	const float MinimumDot = FMath::Cos(FMath::DegreesToRadians(GetSafeHalfAngle()));
+
+	// Nothing belonging to the player (weapons, horse, rider) counts as cover.
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SearchingEyeVisibility), false, this);
+	TArray<AActor*> AttachedActors;
+	PlayerPawn->GetAttachedActors(AttachedActors, true, true);
+	QueryParams.AddIgnoredActors(AttachedActors);
+	QueryParams.AddIgnoredActor(PlayerPawn);
+	QueryParams.AddIgnoredActor(Player);
+
+	const UCapsuleComponent* Capsule = Player->GetCapsuleComponent();
+	const float HalfHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.0f;
+
+	// Test the upper body and the centre so a player half inside the sight is still seen.
+	for (const float HeightAlpha : { 0.55f, 0.0f })
 	{
-		return false;
+		const FVector Target = Player->GetActorLocation() + FVector(0.0f, 0.0f, HalfHeight * HeightAlpha);
+		const FVector ToTarget = Target - EyeLocation;
+		if (ToTarget.SizeSquared() > FMath::Square(VisionRange)
+			|| FVector::DotProduct(Forward, ToTarget.GetSafeNormal()) < MinimumDot)
+		{
+			continue;
+		}
+
+		FHitResult Hit;
+		if (!World->LineTraceSingleByChannel(Hit, TraceStart, Target, ECC_Visibility, QueryParams))
+		{
+			return true;
+		}
 	}
 
-	const FVector DirectionToTarget = ToTarget.GetSafeNormal();
-	const float MinimumDot = FMath::Cos(FMath::DegreesToRadians(
-		FMath::Clamp(VisionHalfAngleDegrees, 1.0f, 89.0f)));
-	if (FVector::DotProduct(EyePivot->GetForwardVector(), DirectionToTarget) < MinimumDot)
-	{
-		return false;
-	}
-
-	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SearchingEyeVisibility), true, this);
-	QueryParams.AddIgnoredActor(this);
-
-	FHitResult Hit;
-	const bool bHit = GetWorld()->LineTraceSingleByChannel(
-		Hit, EyeLocation, TargetLocation, ECC_Visibility, QueryParams);
-
-	// A clear trace or a trace that reaches the player means the player is visible.
-	return !bHit || Hit.GetActor() == PlayerCharacter;
+	return false;
 }
 
 void ASearchingEye::UpdatePlayerDetection(float DeltaSeconds)
 {
-	ACharacter* PlayerCharacter = UGameplayStatics::GetPlayerCharacter(this, 0);
-	if (!IsValid(PlayerCharacter) || !CanSeePlayer(PlayerCharacter))
+	// Capturing: keep the sight centred on the player until they are released.
+	if (EyeState == ESearchingEyeState::Capturing)
 	{
+		const USearchingEyeExposureComponent* Captured = CapturedExposure.Get();
+		if (Captured && Captured->IsCaughtBy(this))
+		{
+			TurnToward(Captured->GetOwner()->GetActorLocation(), DeltaSeconds);
+			return;
+		}
+
+		EyeState = ESearchingEyeState::Recovering;
+		RecoveryRemaining = RecoveryWindow;
 		DetectionProgress = 0.0f;
-		bTriggeredForCurrentExposure = false;
-		return;
+		CapturedExposure.Reset();
 	}
 
-	if (bTriggeredForCurrentExposure)
+	// Recovering: the sight stays exactly where it is and ignores the player.
+	if (EyeState == ESearchingEyeState::Recovering)
 	{
+		RecoveryRemaining -= DeltaSeconds;
+		if (RecoveryRemaining > 0.0f)
+		{
+			return;
+		}
+		EyeState = ESearchingEyeState::Searching;
+	}
+
+	ACharacter* PlayerPawn = UGameplayStatics::GetPlayerCharacter(this, 0);
+
+	// While riding, the possessed pawn is the horse; health lives on the rider.
+	ACharacter* PlayerCharacter = PlayerPawn;
+	if (const AHorseCharacter* Horse = Cast<AHorseCharacter>(PlayerPawn))
+	{
+		PlayerCharacter = Horse->CurrentRider.Get();
+	}
+
+	const UDamageHandlerComponent* Health = IsValid(PlayerCharacter)
+		? PlayerCharacter->FindComponentByClass<UDamageHandlerComponent>() : nullptr;
+
+	if ((Health && Health->bIsDead) || !CanSeePlayer(PlayerCharacter, PlayerPawn))
+	{
+		EyeState = ESearchingEyeState::Searching;
+		DetectionProgress = 0.0f;
+		UpdateSearchPattern(DeltaSeconds);
 		return;
 	}
 
-	DetectionProgress = FMath::Min(
-		FMath::Max(0.0f, DetectionTime),
-		DetectionProgress + DeltaSeconds);
+	EyeState = ESearchingEyeState::Focusing;
+	TurnToward(PlayerCharacter->GetActorLocation(), DeltaSeconds);
 
-	if (DetectionProgress + KINDA_SMALL_NUMBER < FMath::Max(0.0f, DetectionTime))
+	DetectionProgress = FMath::Min(DetectionTime, DetectionProgress + DeltaSeconds);
+	if (DetectionProgress + KINDA_SMALL_NUMBER < DetectionTime)
 	{
 		return;
 	}
@@ -179,55 +257,84 @@ void ASearchingEye::UpdatePlayerDetection(float DeltaSeconds)
 		PlayerCharacter->FindComponentByClass<USearchingEyeExposureComponent>();
 	if (!IsValid(Exposure))
 	{
-		return;
+		// Player classes that are not ACombatCharacterBase get the component on demand.
+		Exposure = NewObject<USearchingEyeExposureComponent>(PlayerCharacter);
+		Exposure->RegisterComponent();
 	}
 
-	bTriggeredForCurrentExposure = true;
 	if (Exposure->BeginCaughtSequence(this, CaptureDuration, DamagePerTick, DamageInterval))
 	{
+		EyeState = ESearchingEyeState::Capturing;
+		CapturedExposure = Exposure;
 		OnPlayerDetected.Broadcast(PlayerCharacter);
+	}
+	else
+	{
+		// Another eye has them, or they were just released: build detection up again.
+		DetectionProgress = 0.0f;
 	}
 }
 
 void ASearchingEye::UpdateVisionVisualization()
 {
-	if (!IsValid(VisionVolume))
+	if (!IsValid(EyePivot) || !IsValid(VisionVolume) || !IsValid(VisionLight))
 	{
 		return;
 	}
 
 	const float SafeRange = FMath::Max(100.0f, VisionRange);
-	const float Radius = SafeRange * FMath::Tan(FMath::DegreesToRadians(
-		FMath::Clamp(VisionHalfAngleDegrees, 1.0f, 89.0f)));
+	const float HalfAngle = GetSafeHalfAngle();
+	const float HalfAngleRadians = FMath::DegreesToRadians(HalfAngle);
+	const float Radius = SafeRange * FMath::Tan(HalfAngleRadians);
+	const FVector Forward = EyePivot->GetForwardVector();
+	const FVector EyeLocation = EyePivot->GetComponentLocation();
 
-	// The engine cone points along local +Z. Rotate it so its tip sits at the eye
-	// and its broad end reaches the configured vision range along local +X.
-	VisionVolume->SetRelativeLocation(FVector(SafeRange * 0.5f, 0.0f, 0.0f));
-	VisionVolume->SetRelativeRotation(FRotator(-90.0f, 0.0f, 0.0f));
-	VisionVolume->SetRelativeScale3D(FVector(
-		Radius / 50.0f, Radius / 50.0f, SafeRange / 100.0f));
+	const float DetectionAlpha = FMath::Clamp(
+		DetectionProgress / FMath::Max(0.01f, DetectionTime), 0.0f, 1.0f);
+	const FLinearColor Tint = FMath::Lerp(SearchTint, DetectionTint, DetectionAlpha);
+
+	VisionLight->SetRelativeLocation(FVector(TraceStartOffset, 0.0f, 0.0f));
+	VisionLight->SetAttenuationRadius(SafeRange);
+	VisionLight->SetOuterConeAngle(HalfAngle);
+	VisionLight->SetInnerConeAngle(HalfAngle * 0.9f);
+	VisionLight->SetIntensity(SightLightIntensity);
+	VisionLight->SetLightColor(Tint);
+
+	// The engine cone's tip is along local +Z, so +Z must point back toward the eye.
+	VisionVolume->SetWorldLocationAndRotation(
+		EyeLocation + Forward * (SafeRange * 0.5f), FRotationMatrix::MakeFromZ(-Forward).Rotator());
+	VisionVolume->SetWorldScale3D(FVector(Radius / 50.0f, Radius / 50.0f, SafeRange / 100.0f));
+	VisionVolume->SetVisibility(DynamicVisionMaterial != nullptr);
 
 	if (DynamicVisionMaterial)
 	{
-		const float DetectionAlpha = FMath::Clamp(
-			DetectionProgress / FMath::Max(0.01f, DetectionTime), 0.0f, 1.0f);
-		const FLinearColor Tint = FMath::Lerp(SearchTint, DetectionTint, DetectionAlpha);
 		DynamicVisionMaterial->SetVectorParameterValue(TEXT("Tint"), Tint);
 		DynamicVisionMaterial->SetScalarParameterValue(TEXT("Opacity"), VisionOpacity);
 		DynamicVisionMaterial->SetScalarParameterValue(TEXT("DetectionAlpha"), DetectionAlpha);
+	}
+
+	const UWorld* World = GetWorld();
+	if (bDrawDebugCone && World && World->IsGameWorld())
+	{
+		// Slant length, so the outline matches the spherical range used for detection.
+		DrawDebugCone(World, EyeLocation, Forward, SafeRange, HalfAngleRadians, HalfAngleRadians,
+			24, Tint.ToFColor(true), false, -1.0f, 0, 1.5f);
 	}
 }
 
 void ASearchingEye::ResetSearchPattern()
 {
 	CurrentScanAngle = -FMath::Abs(ScanHalfAngle);
+	CurrentPitch = ScanPitchDegrees;
 	ScanDirection = 1.0f;
 	EndpointPauseRemaining = FMath::Max(0.0f, EndpointPauseDuration);
 	DetectionProgress = 0.0f;
-	bTriggeredForCurrentExposure = false;
+	RecoveryRemaining = 0.0f;
+	EyeState = ESearchingEyeState::Searching;
+	CapturedExposure.Reset();
 	if (EyePivot)
 	{
-		EyePivot->SetRelativeRotation(FRotator(0.0f, CurrentScanAngle, 0.0f));
+		ApplyAim();
 	}
 	UpdateVisionVisualization();
 }

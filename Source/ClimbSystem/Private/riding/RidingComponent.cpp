@@ -20,6 +20,7 @@
 #include "Animation/AnimInstance.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
+#include "combat/WeaponBase.h"
 
 URidingComponent::URidingComponent()
 {
@@ -82,6 +83,10 @@ void URidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 
 bool URidingComponent::TryMountNearbyHorse()
 {
+	if (const ACombatCharacterBase* Owning = Cast<ACombatCharacterBase>(GetOwner()))
+	{
+		if (Owning->CombatComponent && Owning->CombatComponent->IsIncapacitated()) return false;
+	}
 	ACombatCharacterBase* Character = Rider.Get();
 	if (!IsValid(Character) || RidingState != ERidingState::Unmounted || !GetWorld()) return false;
 
@@ -167,6 +172,10 @@ bool URidingComponent::TryMountHorse(AHorseCharacter* Horse, EHorseMountDirectio
 
 void URidingComponent::RequestDismount()
 {
+	if (const ACombatCharacterBase* Owning = Cast<ACombatCharacterBase>(GetOwner()))
+	{
+		if (Owning->CombatComponent && Owning->CombatComponent->IsIncapacitated()) return;
+	}
 	ACombatCharacterBase* Character = Rider.Get();
 	AHorseCharacter* Horse = CurrentHorse;
 	if (!IsValid(Character) || !IsValid(Horse) || RidingState != ERidingState::Mounted) return;
