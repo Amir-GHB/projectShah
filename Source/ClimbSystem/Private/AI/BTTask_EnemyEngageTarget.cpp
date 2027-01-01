@@ -115,7 +115,7 @@ void UBTTask_EnemyEngageTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint
 			const FVector TargetRight = TargetHorse->GetActorRightVector();
 			const float Side = FVector::DotProduct(OwnHorse->GetActorLocation() - TargetHorse->GetActorLocation(), TargetRight);
 			AttackLocation = TargetHorse->GetActorLocation() + TargetRight * (Side >= 0.0f ? 1.0f : -1.0f) * 230.0f;
-			StopDistance = 115.0f;
+			StopDistance = 20.0f;
 		}
 
 		if (!EnemyRiding->DriveHorseTowardLocation(AttackLocation, StopDistance, DeltaSeconds))
