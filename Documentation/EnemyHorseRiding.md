@@ -25,11 +25,11 @@ No separate AI controller or AI possession is required for the horse. The enemy 
 
 Mounted enemies continue using the existing `UCombatComponent` and `BTTask_EnemyEngageTarget`:
 - Against foot enemies, the horse approaches to the normal melee attack range and the weapon's configured mounted attack combo/individual montages are selected.
-- Against mounted opponents, the horse approaches the opponent's near side and the weapon's `MountedTargetAttackMontage` is used.
-- The player can also use `MountedTargetAttackMontage` when attacking a mounted enemy on foot.
-- Player and AI mounted attacks use the existing side-specific mounted montage fields (`MountedLeftAttackComboMontage`, `MountedRightAttackComboMontage`, and their individual-montage equivalents) according to the target's side.
+- Against mounted opponents, the horse approaches the opponent's near side and the attack uses the weapon's left/right mounted montage set.
+- A foot attacker uses `MountedTargetAttackMontage` when attacking a mounted rider. This applies to both the player and enemy AI.
+- Player and AI mounted attackers use the existing side-specific mounted montage fields (`MountedLeftAttackComboMontage`, `MountedRightAttackComboMontage`, and their individual-montage equivalents) according to the target's side.
 
-Assign `MountedTargetAttackMontage` on each melee weapon that should have a dedicated attack against a mounted rider. Assign the side-specific mounted attack montages on weapons used by mounted attackers. Missing rider-target montages fall back to the ordinary configured attack path.
+Assign `MountedTargetAttackMontage` on each melee weapon that should have a dedicated foot-to-rider attack. Assign the side-specific mounted attack montages on weapons used by mounted attackers. Missing rider-target montages fall back to the ordinary configured attack path.
 
 The rider capsule is disabled while mounted. Weapon hit resolution already maps a hit on a ridden horse back to its current rider, and player target acquisition now performs the same mapping so mounted riders can be selected and locked.
 
