@@ -153,6 +153,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Horse|Movement")
 	void SetSprinting(bool bEnable);
 
+	/** Sets the speed target for an unpossessed horse driven by an AI rider. */
+	void SetAIMovementSpeed(float Speed);
+
 	UFUNCTION(BlueprintPure, Category = "Horse|Sprint")
 	bool CanStartSprint() const;
 
