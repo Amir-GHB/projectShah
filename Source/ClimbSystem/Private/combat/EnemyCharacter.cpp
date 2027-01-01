@@ -5,6 +5,7 @@
 #include "AI/EnemyAIController.h"
 #include "BrainComponent.h"
 #include "combat/CombatComponent.h"
+#include "riding/EnemyRidingComponent.h"
 #include "combat/CombatPositioningComponent.h"
 #include "combat/DamageHandlerComponent.h"
 #include "combat/DamageReactionComponent.h"
@@ -35,6 +36,7 @@ AEnemyCharacter::AEnemyCharacter()
 	DamageHandlerComponent = CreateDefaultSubobject<UDamageHandlerComponent>(TEXT("DamageHandlerComponent"));
 	DamageReactionComponent = CreateDefaultSubobject<UDamageReactionComponent>(TEXT("DamageReactionComponent"));
 	MotionWarpingComponent = CreateDefaultSubobject<UMotionWarpingComponent>(TEXT("MotionWarpingComponent"));
+	EnemyRidingComponent = CreateDefaultSubobject<UEnemyRidingComponent>(TEXT("EnemyRidingComponent"));
 	AIControllerClass = AEnemyAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	bUseControllerRotationPitch = false;
