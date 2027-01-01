@@ -73,7 +73,7 @@ public:
 	/** Drives the horse toward a combat approach point. Returns true once within StopDistance. */
 	bool DriveHorseTowardLocation(const FVector& Location, float StopDistance, float DeltaTime);
 	void StopHorse();
-	void ReleaseHorse(bool bDetachRider = true);
+	void ReleaseHorse(bool bDetachRider = true, bool bRestoreMovement = true);
 
 private:
 	TWeakObjectPtr<AEnemyCharacter> Enemy;
