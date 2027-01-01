@@ -86,6 +86,7 @@ private:
 	FVector LastMoveGoal = FVector::ZeroVector;
 	ECollisionEnabled::Type PreviousCapsuleCollision = ECollisionEnabled::QueryAndPhysics;
 	bool bTransitioning = false;
+	bool bPreviousUseControllerRotationYaw = false;
 	bool bPausedBrainForMount = false;
 
 	void SearchAndApproachHorse();
