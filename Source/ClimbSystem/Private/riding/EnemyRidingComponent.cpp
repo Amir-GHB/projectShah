@@ -50,6 +50,12 @@ void UEnemyRidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 		SetComponentTickEnabled(false);
 		return;
 	}
+	if (Character->bIsBeingRopePulled || (Character->CombatComponent && Character->CombatComponent->IsIncapacitated()))
+	{
+		if (IsMounted()) StopHorse();
+		else if (IsValid(CurrentHorse)) ReleaseHorse(false);
+		return;
+	}
 
 	if (bTransitioning)
 	{
@@ -182,6 +188,11 @@ void UEnemyRidingComponent::BeginMount(AHorseCharacter* Horse, EHorseMountDirect
 	if (!IsValid(Character) || !IsValid(Horse) || !Horse->CanAcceptRiderFor(Character)) return;
 	if (Character->CombatComponent && Character->CombatComponent->CurrentCombatState != ECombatState::Idle
 		&& Character->CombatComponent->CurrentCombatState != ECombatState::Recovering)
+	{
+		return;
+	}
+	if (Character->CombatComponent
+		&& Character->CombatComponent->GetAnimationState().DefenseState != ECombatDefenseState::None)
 	{
 		return;
 	}
