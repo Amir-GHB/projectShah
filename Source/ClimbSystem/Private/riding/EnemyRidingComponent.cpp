@@ -53,7 +53,7 @@ void UEnemyRidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	if (Character->bIsBeingRopePulled || (Character->CombatComponent && Character->CombatComponent->IsIncapacitated()))
 	{
 		if (IsMounted()) StopHorse();
-		else if (IsValid(CurrentHorse)) ReleaseHorse(false);
+		else if (IsValid(CurrentHorse)) ReleaseHorse(bTransitioning);
 		return;
 	}
 
@@ -267,13 +267,10 @@ bool UEnemyRidingComponent::DriveHorseTowardLocation(const FVector& Location, fl
 		StopHorse();
 		return true;
 	}
-	const FRotator DesiredRotation(0.0f, ToGoal.Rotation().Yaw, 0.0f);
-	const FRotator NewRotation = FMath::RInterpTo(CurrentHorse->GetActorRotation(), DesiredRotation, DeltaTime, 3.5f);
-	CurrentHorse->SetActorRotation(NewRotation);
-	if (UCharacterMovementComponent* Movement = CurrentHorse->GetCharacterMovement())
-	{
-		Movement->MaxWalkSpeed = MountedWalkSpeed;
-	}
+	const float NewYaw = FMath::FixedTurn(CurrentHorse->GetActorRotation().Yaw,
+		ToGoal.Rotation().Yaw, MountedTurnRate * DeltaTime);
+	CurrentHorse->SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
+	CurrentHorse->SetAIMovementSpeed(MountedWalkSpeed);
 	// The horse is deliberately not possessed by the AI controller, so force the
 	// movement input through CharacterMovement instead of relying on possession.
 	CurrentHorse->AddMovementInput(CurrentHorse->GetActorForwardVector(),
@@ -296,7 +293,11 @@ void UEnemyRidingComponent::ReleaseHorse(bool bDetachRider)
 	AHorseCharacter* Horse = CurrentHorse;
 	if (IsValid(Horse))
 	{
-		if (!IsValid(Character) || Horse->CurrentRider == Character) StopHorse();
+		if (!IsValid(Character) || Horse->CurrentRider == Character)
+		{
+			StopHorse();
+			Horse->SetAIMovementSpeed(Horse->WalkSpeed);
+		}
 		Horse->ReleaseRiderReservation(Character);
 		if (!IsValid(Character) || Horse->CurrentRider == Character)
 		{
