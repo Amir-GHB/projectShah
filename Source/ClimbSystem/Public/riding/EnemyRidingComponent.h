@@ -43,6 +43,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Enemy|Riding|Mounting", meta=(ClampMin="0.05"))
 	float MountTransitionDuration = 0.65f;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Enemy|Riding|Mounting", meta=(ClampMin="1.0"))
+	float HorseReservationTimeout = 12.0f;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Enemy|Riding|Mounting")
 	TObjectPtr<UAnimMontage> MountLeftMontage = nullptr;
 
@@ -76,6 +79,7 @@ private:
 	float TransitionElapsed = 0.0f;
 	float LastSearchTime = -1000.0f;
 	float LastMoveRequestTime = -1000.0f;
+	float ReservationStartTime = -1000.0f;
 	FVector LastMoveGoal = FVector::ZeroVector;
 	ECollisionEnabled::Type PreviousCapsuleCollision = ECollisionEnabled::QueryAndPhysics;
 	bool bTransitioning = false;
