@@ -8,6 +8,7 @@
 #include "combat/DamageHandlerComponent.h"
 #include "combat/WeaponBase.h"
 #include "riding/RidingComponent.h"
+#include "riding/EnemyRidingComponent.h"
 #include "riding/HorseCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "NavigationSystem.h"
@@ -82,12 +83,89 @@ void UBTTask_EnemyEngageTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint
 		GuardEnemy->UpdateDefensiveCombat(Target);
 	}
 
+	// Mounted AI keeps the enemy controller and behavior tree. Its riding component
+	// forwards the approach movement to the horse, so normal target selection and
+	// combat-slot coordination remain unchanged.
+	UEnemyRidingComponent* EnemyRiding = Enemy->EnemyRidingComponent;
+	if (EnemyRiding && EnemyRiding->IsMounted())
+	{
+		AHorseCharacter* OwnHorse = EnemyRiding->GetCurrentHorse();
+		if (!IsValid(OwnHorse))
+		{
+			EnemyRiding->ReleaseHorse(true);
+			return;
+		}
+
+		Controller->SetFocus(Target);
+		AHorseCharacter* TargetHorse = nullptr;
+		if (const URidingComponent* PlayerRiding = Target->FindComponentByClass<URidingComponent>())
+		{
+			if (PlayerRiding->IsMounted()) TargetHorse = PlayerRiding->GetCurrentHorse();
+		}
+		if (const UEnemyRidingComponent* OtherEnemyRiding = Target->FindComponentByClass<UEnemyRidingComponent>())
+		{
+			if (OtherEnemyRiding->IsMounted()) TargetHorse = OtherEnemyRiding->GetCurrentHorse();
+		}
+
+		FVector AttackLocation = Target->GetActorLocation();
+		float StopDistance = FMath::Max(Enemy->AttackRange, EnemyRiding->MountedStopDistance);
+		if (IsValid(TargetHorse))
+		{
+			const FVector TargetRight = TargetHorse->GetActorRightVector();
+			const float Side = FVector::DotProduct(OwnHorse->GetActorLocation() - TargetHorse->GetActorLocation(), TargetRight);
+			AttackLocation = TargetHorse->GetActorLocation() + TargetRight * (Side >= 0.0f ? 1.0f : -1.0f) * 230.0f;
+			StopDistance = 115.0f;
+		}
+
+		if (!EnemyRiding->DriveHorseTowardLocation(AttackLocation, StopDistance, DeltaSeconds))
+			return;
+
+		Memory.bHasMoveGoal = false;
+		Memory.bMountedApproachActive = true;
+		Memory.AttackCooldown = FMath::Max(0.0f, Memory.AttackCooldown - DeltaSeconds);
+		if (Memory.AttackCooldown <= 0.0f && !Enemy->HasPendingAICombatAction()
+			&& Enemy->CombatComponent && Enemy->CombatComponent->CurrentCombatState == ECombatState::Idle)
+		{
+			const bool bGuardCanAttack = !Cast<AGuardEnemyCharacter>(Enemy)
+				|| Enemy->CombatComponent->IsRiposteWindowActive();
+			if (bGuardCanAttack && Enemy->TryAcquireAttackSlot(Target))
+			{
+				UAnimMontage* RiderAttackMontage = IsValid(TargetHorse) && IsValid(Enemy->CombatComponent->CurrentWeapon)
+					? Enemy->CombatComponent->CurrentWeapon->GetConfig().MountedTargetAttackMontage : nullptr;
+				if (IsValid(RiderAttackMontage))
+				{
+					Enemy->CombatComponent->HandleAICombatAttack(false, RiderAttackMontage);
+					if (Enemy->CombatComponent->CurrentCombatState == ECombatState::Idle)
+						Enemy->ReleaseAICombatSlot();
+				}
+				else if (Cast<AGuardEnemyCharacter>(Enemy))
+				{
+					Enemy->CombatComponent->HandleAICombatAttack(false);
+					if (Enemy->CombatComponent->CurrentCombatState == ECombatState::Idle)
+						Enemy->ReleaseAICombatSlot();
+				}
+				else
+				{
+					const bool bHeavy = FMath::FRand() <= FMath::Clamp(Enemy->HeavyAttackChance, 0.0f, 1.0f);
+					Enemy->QueueAICombatAction(Target, bHeavy);
+					if (!Enemy->HasPendingAICombatAction()
+						&& Enemy->CombatComponent->CurrentCombatState == ECombatState::Idle)
+						Enemy->ReleaseAICombatSlot();
+				}
+			}
+			Memory.AttackCooldown = FMath::Max(0.05f, Enemy->AttackRetryInterval);
+		}
+		return;
+	}
+
 	// Melee enemies use a dedicated approach point beside the horse when the player is mounted.
 	// Archers and mages deliberately retain their existing ranged-combat behavior.
 	const bool bIsRangedArchetype = Cast<ABowEnemyCharacter>(Enemy) || Cast<AMagicEnemyCharacter>(Enemy);
 	const URidingComponent* TargetRiding = Target->FindComponentByClass<URidingComponent>();
+	const UEnemyRidingComponent* TargetEnemyRiding = Target->FindComponentByClass<UEnemyRidingComponent>();
 	AHorseCharacter* TargetHorse = TargetRiding && TargetRiding->IsMounted()
-		? TargetRiding->GetCurrentHorse() : nullptr;
+		? TargetRiding->GetCurrentHorse()
+		: (TargetEnemyRiding && TargetEnemyRiding->IsMounted() ? TargetEnemyRiding->GetCurrentHorse() : nullptr);
 	UAnimMontage* MountedTargetMontage = nullptr;
 	if (!bIsRangedArchetype && Enemy->CombatComponent
 		&& Enemy->CombatComponent->CurrentWeaponType != EWeaponType::Bow
