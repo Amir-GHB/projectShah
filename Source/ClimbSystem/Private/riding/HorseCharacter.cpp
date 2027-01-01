@@ -164,7 +164,29 @@ void AHorseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 
 bool AHorseCharacter::CanAcceptRider() const
 {
-	return IsValid(this) && !IsValid(CurrentRider) && RidingState == ERidingState::Unmounted;
+	return CanAcceptRiderFor(nullptr);
+}
+
+bool AHorseCharacter::CanAcceptRiderFor(const AActor* Rider) const
+{
+	const AActor* ReservedBy = MountReservationOwner.Get();
+	return IsValid(this) && !IsValid(CurrentRider) && RidingState == ERidingState::Unmounted
+		&& (!IsValid(ReservedBy) || ReservedBy == Rider);
+}
+
+bool AHorseCharacter::TryReserveForRider(AActor* Rider)
+{
+	if (!IsValid(Rider) || !CanAcceptRiderFor(Rider)) return false;
+	MountReservationOwner = Rider;
+	return true;
+}
+
+void AHorseCharacter::ReleaseRiderReservation(AActor* Rider)
+{
+	if (!MountReservationOwner.IsValid() || MountReservationOwner.Get() == Rider)
+	{
+		MountReservationOwner.Reset();
+	}
 }
 
 FTransform AHorseCharacter::GetMountWorldTransform(EHorseMountDirection Direction) const
@@ -196,6 +218,7 @@ FTransform AHorseCharacter::GetDismountWorldTransform(EHorseMountDirection Direc
 void AHorseCharacter::SetCurrentRider(ACharacter* Rider)
 {
 	CurrentRider = Rider;
+	if (IsValid(Rider)) ReleaseRiderReservation(Rider);
 	RiderCombatComponent = IsValid(Rider) ? Rider->FindComponentByClass<UCombatComponent>() : nullptr;
 }
 
