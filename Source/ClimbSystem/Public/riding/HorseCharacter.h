@@ -121,6 +121,9 @@ public:
 	TObjectPtr<ACharacter> CurrentRider = nullptr;
 
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Horse|Riding")
+	TWeakObjectPtr<AActor> MountReservationOwner;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Horse|Riding")
 	ERidingState RidingState = ERidingState::Unmounted;
 
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Horse|Movement")
@@ -128,6 +131,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Horse|Riding")
 	bool CanAcceptRider() const;
+	bool CanAcceptRiderFor(const AActor* Rider) const;
+	bool TryReserveForRider(AActor* Rider);
+	void ReleaseRiderReservation(AActor* Rider);
+	AActor* GetReservedRider() const { return MountReservationOwner.Get(); }
 
 	UFUNCTION(BlueprintPure, Category = "Horse|Riding")
 	FTransform GetMountWorldTransform(EHorseMountDirection Direction) const;
