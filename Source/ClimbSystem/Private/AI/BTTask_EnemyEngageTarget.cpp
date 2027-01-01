@@ -36,6 +36,14 @@ void UBTTask_EnemyEngageTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint
 	AEnemyCharacter* Enemy = Controller ? Cast<AEnemyCharacter>(Controller->GetPawn()) : nullptr;
 	UBlackboardComponent* Blackboard = OwnerComp.GetBlackboardComponent();
 	AActor* Target = Blackboard ? Cast<AActor>(Blackboard->GetValueAsObject(TargetActorKey)) : nullptr;
+	// When the player mounts, AI perception correctly sees the possessed horse pawn.
+	// Combat must address the rider, while movement/approach logic can still find the horse.
+	AHorseCharacter* PerceivedTargetHorse = Cast<AHorseCharacter>(Target);
+	if (IsValid(PerceivedTargetHorse) && PerceivedTargetHorse->RidingState == ERidingState::Mounted
+		&& IsValid(PerceivedTargetHorse->CurrentRider))
+	{
+		Target = PerceivedTargetHorse->CurrentRider;
+	}
 
 	const UDamageHandlerComponent* TargetDamageHandler = IsValid(Target)
 		? Target->FindComponentByClass<UDamageHandlerComponent>() : nullptr;
