@@ -45,7 +45,7 @@ void UEnemyRidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	if (!IsValid(Character)) return;
 	if (!Character->bCanRide)
 	{
-		if (IsValid(CurrentHorse) || bPausedBrainForMount) ReleaseHorse(bTransitioning);
+		if (IsValid(CurrentHorse) || bPausedBrainForMount) ReleaseHorse(IsMounted() || bTransitioning);
 		SetComponentTickEnabled(false);
 		return;
 	}
