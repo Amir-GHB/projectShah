@@ -216,7 +216,8 @@ void UEnemyRidingComponent::BeginMount(AHorseCharacter* Horse, EHorseMountDirect
 		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}
 
-	UAnimMontage* Montage = Direction == EHorseMountDirection::Left ? MountLeftMontage : MountRightMontage;
+	UAnimMontage* Montage = Direction == EHorseMountDirection::Center ? MountRearMontage
+		: (Direction == EHorseMountDirection::Left ? MountLeftMontage : MountRightMontage);
 	if (IsValid(Montage) && Character->GetMesh())
 	{
 		if (UAnimInstance* Anim = Character->GetMesh()->GetAnimInstance()) Anim->Montage_Play(Montage);
@@ -262,14 +263,14 @@ bool UEnemyRidingComponent::DriveHorseTowardLocation(const FVector& Location, fl
 	FVector ToGoal = Location - HorseLocation;
 	ToGoal.Z = 0.0f;
 	const float Distance = ToGoal.Size();
+	const float NewYaw = FMath::FixedTurn(CurrentHorse->GetActorRotation().Yaw,
+		ToGoal.Rotation().Yaw, MountedTurnRate * DeltaTime);
+	CurrentHorse->SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
 	if (Distance <= FMath::Max(0.0f, StopDistance))
 	{
 		StopHorse();
 		return true;
 	}
-	const float NewYaw = FMath::FixedTurn(CurrentHorse->GetActorRotation().Yaw,
-		ToGoal.Rotation().Yaw, MountedTurnRate * DeltaTime);
-	CurrentHorse->SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
 	CurrentHorse->SetAIMovementSpeed(MountedWalkSpeed);
 	// The horse is deliberately not possessed by the AI controller, so force the
 	// movement input through CharacterMovement instead of relying on possession.
