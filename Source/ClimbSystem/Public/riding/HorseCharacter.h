@@ -120,7 +120,7 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Horse|Riding")
 	TObjectPtr<ACharacter> CurrentRider = nullptr;
 
-	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Horse|Riding")
+	UPROPERTY(Transient)
 	TWeakObjectPtr<AActor> MountReservationOwner;
 
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Horse|Riding")
