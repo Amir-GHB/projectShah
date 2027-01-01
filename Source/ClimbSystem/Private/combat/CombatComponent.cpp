@@ -502,6 +502,7 @@ void UCombatComponent::HandleAttackInput()
 void UCombatComponent::HandleAICombatAttack(bool bHeavyAttack, UAnimMontage* OverrideMontage)
 {
 	if (!IsValid(CurrentWeapon)) return;
+	if (IsOwnerMounted()) ActiveMountedAttackSide = ResolveMountedAttackSide();
 	if (IsValid(OverrideMontage))
 	{
 		RequestedAIOverrideAttackMontage = OverrideMontage;
