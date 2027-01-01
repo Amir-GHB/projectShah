@@ -8,6 +8,7 @@
 #include "combat/DamageHandlerComponent.h"
 #include "combat/CombatAnimInstance.h"
 #include "AI/EnemyAIController.h"
+#include "BrainComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -154,6 +155,14 @@ void UEnemyRidingComponent::SearchAndApproachHorse()
 		: (Side < 0.0f ? EHorseMountDirection::Left : EHorseMountDirection::Right);
 	CurrentHorse = BestHorse;
 	ReservationStartTime = World->GetTimeSeconds();
+	if (AEnemyAIController* AI = Cast<AEnemyAIController>(Character->GetController()))
+	{
+		if (UBrainComponent* Brain = AI->GetBrainComponent())
+		{
+			Brain->PauseLogic(TEXT("Approaching reserved horse"));
+			bPausedBrainForMount = true;
+		}
+	}
 	LastMoveGoal = FVector::ZeroVector;
 	LastMoveRequestTime = -1000.0f;
 }
@@ -217,7 +226,15 @@ void UEnemyRidingComponent::FinishMount()
 	bTransitioning = false;
 	RidingState = ERidingState::Mounted;
 	Horse->SetRidingState(ERidingState::Mounted);
-	if (AEnemyAIController* AI = Cast<AEnemyAIController>(Character->GetController())) AI->StopMovement();
+	if (AEnemyAIController* AI = Cast<AEnemyAIController>(Character->GetController()))
+	{
+		AI->StopMovement();
+		if (bPausedBrainForMount)
+		{
+			if (UBrainComponent* Brain = AI->GetBrainComponent()) Brain->ResumeLogic(TEXT("Mounted"));
+			bPausedBrainForMount = false;
+		}
+	}
 	if (UCombatAnimInstance* Anim = Cast<UCombatAnimInstance>(Character->GetMesh()->GetAnimInstance()))
 	{
 		Anim->RidingState = RidingState;
@@ -281,6 +298,14 @@ void UEnemyRidingComponent::ReleaseHorse(bool bDetachRider)
 			Movement->SetMovementMode(MOVE_Walking);
 			Movement->StopMovementImmediately();
 		}
+	}
+	if (bPausedBrainForMount)
+	{
+		if (AEnemyAIController* AI = IsValid(Character) ? Cast<AEnemyAIController>(Character->GetController()) : nullptr)
+		{
+			if (UBrainComponent* Brain = AI->GetBrainComponent()) Brain->ResumeLogic(TEXT("Horse reservation released"));
+		}
+		bPausedBrainForMount = false;
 	}
 	CurrentHorse = nullptr;
 	ReservationStartTime = -1000.0f;
