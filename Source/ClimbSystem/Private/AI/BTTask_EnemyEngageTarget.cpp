@@ -74,7 +74,11 @@ void UBTTask_EnemyEngageTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint
 			Enemy->CombatComponent->CancelAttackInput();
 			Enemy->CombatComponent->StopActiveAttack(true, true, 0.1f);
 		}
-		if (Enemy) Enemy->CancelPendingAICombatAction();
+		if (Enemy)
+		{
+			Enemy->CancelPendingAICombatAction();
+			if (Enemy->EnemyRidingComponent) Enemy->EnemyRidingComponent->StopHorse();
+		}
 		if (AMagicEnemyCharacter* Mage = Cast<AMagicEnemyCharacter>(Enemy))
 		{
 			Mage->CancelPendingMagicAttack();
@@ -343,6 +347,7 @@ EBTNodeResult::Type UBTTask_EnemyEngageTarget::AbortTask(UBehaviorTreeComponent&
 			}
 			Enemy->CancelPendingAICombatAction();
 			Enemy->ReleaseAICombatSlot();
+			if (Enemy->EnemyRidingComponent) Enemy->EnemyRidingComponent->StopHorse();
 			if (AMagicEnemyCharacter* Mage = Cast<AMagicEnemyCharacter>(Enemy))
 				Mage->CancelPendingMagicAttack();
 			if (ABowEnemyCharacter* Archer = Cast<ABowEnemyCharacter>(Enemy))
