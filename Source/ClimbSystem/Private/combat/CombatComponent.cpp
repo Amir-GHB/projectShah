@@ -800,7 +800,12 @@ bool UCombatComponent::StartNewCombo()
 		AActor* SelectedTarget = nullptr;
 		if (ACombatCharacterBase* Player = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
 		{
-			if (Player->CombatTargetingComponent) SelectedTarget = Player->CombatTargetingComponent->GetCurrentTarget();
+			if (Player->CombatTargetingComponent)
+			{
+				if (!Player->CombatTargetingComponent->IsAttackFocusActive())
+					Player->CombatTargetingComponent->BeginAttackFocus();
+				SelectedTarget = Player->CombatTargetingComponent->GetCurrentTarget();
+			}
 		}
 		if (IsValid(SelectedTarget))
 		{
@@ -1938,14 +1943,14 @@ EMountedAttackSide UCombatComponent::ResolveMountedAttackSide() const
 	if (Character)
 	{
 		if (const UCombatTargetingComponent* Targeting = Character->FindComponentByClass<UCombatTargetingComponent>())
-	{
-		if (AActor* Target = Targeting->FindNearestMountedAttackTarget(Horse, MountedAttackTargetRange))
 		{
-			const FVector ToTarget = Target->GetActorLocation() - Horse->GetActorLocation();
-			const float SideDot = FVector::DotProduct(ToTarget, Horse->GetActorRightVector());
-			if (!FMath::IsNearlyZero(SideDot, 5.0f))
-				return SideDot < 0.0f ? EMountedAttackSide::Left : EMountedAttackSide::Right;
-		}
+			if (AActor* Target = Targeting->FindNearestMountedAttackTarget(Horse, MountedAttackTargetRange))
+			{
+				const float SideDot = FVector::DotProduct(
+					Target->GetActorLocation() - Horse->GetActorLocation(), Horse->GetActorRightVector());
+				if (!FMath::IsNearlyZero(SideDot, 5.0f))
+					return SideDot < 0.0f ? EMountedAttackSide::Left : EMountedAttackSide::Right;
+			}
 		}
 	}
 	else if (Enemy)
@@ -1954,14 +1959,14 @@ EMountedAttackSide UCombatComponent::ResolveMountedAttackSide() const
 		{
 			if (AActor* Target = AI->GetCurrentTarget())
 			{
-				const float SideDot = FVector::DotProduct(Target->GetActorLocation() - Horse->GetActorLocation(), Horse->GetActorRightVector());
+				const float SideDot = FVector::DotProduct(
+					Target->GetActorLocation() - Horse->GetActorLocation(), Horse->GetActorRightVector());
 				if (!FMath::IsNearlyZero(SideDot, 5.0f))
 					return SideDot < 0.0f ? EMountedAttackSide::Left : EMountedAttackSide::Right;
 			}
 		}
 	}
 
-	// No useful target (or one directly ahead/behind): follow the rider's current look direction.
 	const AController* Controller = Horse->GetController();
 	const FRotator LookRotation = Controller ? Controller->GetControlRotation() : Horse->GetActorRotation();
 	const FVector LookDirection = FRotationMatrix(FRotator(0.0f, LookRotation.Yaw, 0.0f)).GetUnitAxis(EAxis::X);
