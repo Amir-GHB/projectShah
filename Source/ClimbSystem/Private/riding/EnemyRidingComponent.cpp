@@ -170,6 +170,8 @@ void UEnemyRidingComponent::SearchAndApproachHorse()
 FVector UEnemyRidingComponent::GetMountApproachLocation(const AHorseCharacter* Horse, EHorseMountDirection Direction) const
 {
 	if (!IsValid(Horse)) return FVector::ZeroVector;
+	if (Direction == EHorseMountDirection::Center)
+		return Horse->GetActorLocation() - Horse->GetActorForwardVector() * 175.0f;
 	const FVector Side = Horse->GetActorRightVector() * (Direction == EHorseMountDirection::Left ? -1.0f : 1.0f);
 	return Horse->GetActorLocation() + Side * 135.0f - Horse->GetActorForwardVector() * 15.0f;
 }
