@@ -1,6 +1,7 @@
 // Copyright Epic Games / Modular Combat System. All Rights Reserved.
 
 #include "combat/CombatTargetingComponent.h"
+#include "riding/HorseCharacter.h"
 
 #include "combat/DamageHandlerComponent.h"
 #include "CombatDamageable.h"
@@ -173,6 +174,13 @@ AActor* UCombatTargetingComponent::FindNearestMountedAttackTarget(AActor* MountA
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
 		AActor* Candidate = Overlap.GetActor();
+		// Mounted rider capsules are disabled, so the overlap can return the horse.
+		// Resolve that horse to its actual rider before target validation and scoring.
+		if (AHorseCharacter* Horse = Cast<AHorseCharacter>(Candidate))
+		{
+			if (Horse->RidingState == ERidingState::Mounted && IsValid(Horse->CurrentRider))
+				Candidate = Horse->CurrentRider;
+		}
 		if (!IsValidTarget(Candidate) || Considered.Contains(Candidate)) continue;
 		Considered.Add(Candidate);
 		const float DistanceSquared = FVector::DistSquared(MountActor->GetActorLocation(), Candidate->GetActorLocation());
