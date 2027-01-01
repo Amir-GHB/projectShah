@@ -57,6 +57,10 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Horse|Body")
 	FRotator NeckRotation = FRotator::ZeroRotator;
 
+	/** Head follow rotation. Apply to the head bone after the neck in the AnimBP. */
+	UPROPERTY(BlueprintReadOnly, Category = "Horse|Body")
+	FRotator HeadRotation = FRotator::ZeroRotator;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Horse|Body")
 	FRotator ChestRotation = FRotator::ZeroRotator;
 
@@ -111,6 +115,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Horse|Body|Look")
 	float NeckMaxYaw = 50.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Horse|Body|Look")
+	float HeadMaxYaw = 35.0f;
+
 	/** Angle (degrees) at which the twist reaches its max (the old Map Range 50 -> -50). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Horse|Body|Look", meta = (ClampMin = "1.0"))
 	float AngleRange = 50.0f;
@@ -141,6 +148,9 @@ public:
 	/** Per-bone multipliers on FollowFrequency. Smaller = that bone lags more, so motion ripples neck -> chest -> spine -> hips. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Horse|Body|Look|Lazy", meta = (ClampMin = "0.05"))
 	float NeckFollowScale = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Horse|Body|Look|Lazy", meta = (ClampMin = "0.05"))
+	float HeadFollowScale = 1.25f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Horse|Body|Look|Lazy", meta = (ClampMin = "0.05"))
 	float ChestFollowScale = 0.8f;
@@ -200,7 +210,7 @@ protected:
 
 private:
 	struct FLazyAngle { float Value = 0.0f; float Velocity = 0.0f; };
-	FLazyAngle NeckLazy, ChestLazy, SpineLazy, HipLazy;
+	FLazyAngle NeckLazy, HeadLazy, ChestLazy, SpineLazy, HipLazy;
 	float StepLazy(FLazyAngle& State, float Target, float DeltaSeconds, float FrequencyScale) const;
 
 	TWeakObjectPtr<AHorseCharacter> CachedHorse;
