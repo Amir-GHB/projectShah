@@ -47,6 +47,16 @@ void URidingComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 			Character->GetCapsuleComponent()->SetCollisionEnabled(PreviousCapsuleCollisionMode);
 		}
 	}
+	if (IsValid(CurrentHorse))
+	{
+		ACombatCharacterBase* Character = Rider.Get();
+		CurrentHorse->ReleaseRiderReservation(Character);
+		if (!IsValid(Character) || CurrentHorse->CurrentRider == Character)
+		{
+			CurrentHorse->SetCurrentRider(nullptr);
+			CurrentHorse->SetRidingState(ERidingState::Unmounted);
+		}
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
