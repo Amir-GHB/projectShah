@@ -170,6 +170,11 @@ void UEnemyRidingComponent::SearchAndApproachHorse()
 		: (Side < 0.0f ? EHorseMountDirection::Left : EHorseMountDirection::Right);
 	CurrentHorse = BestHorse;
 	ReservationStartTime = World->GetTimeSeconds();
+	if (Character->CombatComponent
+		&& Character->CombatComponent->GetAnimationState().DefenseState != ECombatDefenseState::None)
+	{
+		Character->CombatComponent->SetGuardMode(false);
+	}
 	if (AEnemyAIController* AI = Cast<AEnemyAIController>(Character->GetController()))
 	{
 		if (UBrainComponent* Brain = AI->GetBrainComponent())
