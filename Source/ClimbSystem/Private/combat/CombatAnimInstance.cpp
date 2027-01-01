@@ -5,6 +5,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "riding/RidingComponent.h"
+#include "riding/EnemyRidingComponent.h"
 
 void UCombatAnimInstance::NativeInitializeAnimation()
 {
@@ -33,6 +34,15 @@ void UCombatAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		bIsHorseHiding = Riding->bIsHorseHiding && Riding->IsMounted();
 		HorseHidingState = Riding->IsMounted() ? Riding->HorseHidingState : EHorseHidingState::NotHiding;
 		HorseHideSide = bIsHorseHiding ? Riding->HorseHideSide : EHorseHideSide::None;
+	}
+	else if (UEnemyRidingComponent* EnemyRiding = IsValid(Character)
+		? Character->FindComponentByClass<UEnemyRidingComponent>() : nullptr)
+	{
+		RidingState = EnemyRiding->RidingState;
+		MountDirection = EnemyRiding->MountDirection;
+		bIsHorseHiding = false;
+		HorseHidingState = EHorseHidingState::NotHiding;
+		HorseHideSide = EHorseHideSide::None;
 	}
 	else
 	{
