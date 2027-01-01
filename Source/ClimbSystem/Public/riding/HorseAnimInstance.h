@@ -48,6 +48,7 @@ public:
 
 	// ---- Look-driven body twist (feeds Transform (Modify) Bone nodes) ----
 	// Neck:   Transform (Modify) Bone on "neck"            -> Rotation = NeckRotation
+	// Head:   Transform (Modify) Bone on the head bone     -> Rotation = HeadRotation
 	// Chest:  Transform (Modify) Bone on "Spine1_M"        -> Rotation = ChestRotation
 	// Spine:  Transform (Modify) Bone on "Spine_M"         -> Rotation = SpineRotation
 	// Hips:   Transform (Modify) Bone on "Hip_R" and "Hip_L" -> Rotation = HipRotation
