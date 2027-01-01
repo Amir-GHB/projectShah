@@ -42,7 +42,13 @@ void UEnemyRidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	AEnemyCharacter* Character = Enemy.Get();
-	if (!IsValid(Character) || !Character->bCanRide) return;
+	if (!IsValid(Character)) return;
+	if (!Character->bCanRide)
+	{
+		if (IsValid(CurrentHorse) || bPausedBrainForMount) ReleaseHorse(bTransitioning);
+		SetComponentTickEnabled(false);
+		return;
+	}
 
 	if (Character->DamageHandlerComponent && Character->DamageHandlerComponent->bIsDead)
 	{
@@ -84,6 +90,9 @@ void UEnemyRidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 
 	if (RidingState == ERidingState::Unmounted && !IsValid(CurrentHorse))
 	{
+		// The reserved horse may have been destroyed while the AI was pathing to it.
+		// Clear the stale reservation state and resume the Behavior Tree before retrying.
+		if (bPausedBrainForMount) ReleaseHorse(false);
 		const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
 		if (Now - LastSearchTime >= 1.0f) SearchAndApproachHorse();
 		return;
