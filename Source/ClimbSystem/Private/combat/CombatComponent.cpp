@@ -7,6 +7,7 @@
 #include "riding/HorseCharacter.h"
 #include "combat/CombatCharacterBase.h"
 #include "riding/RidingComponent.h"
+#include "riding/EnemyRidingComponent.h"
 #include "combat/CombatTargetingComponent.h"
 #include "combat/CombatPositioningComponent.h"
 #include "combat/DamageHandlerComponent.h"
@@ -791,6 +792,27 @@ bool UCombatComponent::StartNewCombo()
 	RequestedAIStartingAttackIndex = INDEX_NONE;
 	UAnimMontage* AIOverrideMontage = RequestedAIOverrideAttackMontage;
 	RequestedAIOverrideAttackMontage = nullptr;
+
+	// A foot attacker needs the weapon's dedicated rider-target animation. The same
+	// per-weapon slot is also used by AI when attacking a mounted opponent.
+	if (!IsValid(AIOverrideMontage) && !IsOwnerMounted())
+	{
+		AActor* SelectedTarget = nullptr;
+		if (ACombatCharacterBase* Player = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
+		{
+			if (Player->CombatTargetingComponent) SelectedTarget = Player->CombatTargetingComponent->GetCurrentTarget();
+		}
+		if (IsValid(SelectedTarget))
+		{
+			bool bTargetMounted = false;
+			if (const URidingComponent* TargetRiding = SelectedTarget->FindComponentByClass<URidingComponent>())
+				bTargetMounted = TargetRiding->IsMounted();
+			if (const UEnemyRidingComponent* TargetEnemyRiding = SelectedTarget->FindComponentByClass<UEnemyRidingComponent>())
+				bTargetMounted = bTargetMounted || TargetEnemyRiding->IsMounted();
+			if (bTargetMounted && IsValid(CurrentWeapon))
+				AIOverrideMontage = CurrentWeapon->GetConfig().MountedTargetAttackMontage;
+		}
+	}
 	StopActiveAttack(true, true, 0.1f);
 	ActiveAttackWeapon = CurrentWeapon;
 	PendingAttackIndex = INDEX_NONE;
@@ -1869,8 +1891,15 @@ void UCombatComponent::RefreshAnimationState()
 }
 bool UCombatComponent::IsOwnerMounted() const
 {
-	const ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get());
-	return IsValid(Character) && IsValid(Character->RidingComponent) && Character->RidingComponent->IsMounted();
+	if (const ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get()))
+	{
+		return IsValid(Character->RidingComponent) && Character->RidingComponent->IsMounted();
+	}
+	if (const AEnemyCharacter* Enemy = Cast<AEnemyCharacter>(OwningCharacter.Get()))
+	{
+		return IsValid(Enemy->EnemyRidingComponent) && Enemy->EnemyRidingComponent->IsMounted();
+	}
+	return false;
 }
 
 UAnimMontage* UCombatComponent::GetConfiguredAttackComboMontage(const FWeaponConfig& Config) const
@@ -1900,11 +1929,15 @@ const TArray<TObjectPtr<UAnimMontage>>& UCombatComponent::GetConfiguredIndividua
 EMountedAttackSide UCombatComponent::ResolveMountedAttackSide() const
 {
 	const ACombatCharacterBase* Character = Cast<ACombatCharacterBase>(OwningCharacter.Get());
+	const AEnemyCharacter* Enemy = Cast<AEnemyCharacter>(OwningCharacter.Get());
 	AHorseCharacter* Horse = Character && Character->RidingComponent
-		? Character->RidingComponent->GetCurrentHorse() : nullptr;
+		? Character->RidingComponent->GetCurrentHorse()
+		: (Enemy && Enemy->EnemyRidingComponent ? Enemy->EnemyRidingComponent->GetCurrentHorse() : nullptr);
 	if (!IsValid(Horse)) return EMountedAttackSide::Right;
 
-	if (const UCombatTargetingComponent* Targeting = Character->FindComponentByClass<UCombatTargetingComponent>())
+	if (Character)
+	{
+		if (const UCombatTargetingComponent* Targeting = Character->FindComponentByClass<UCombatTargetingComponent>())
 	{
 		if (AActor* Target = Targeting->FindNearestMountedAttackTarget(Horse, MountedAttackTargetRange))
 		{
@@ -1912,6 +1945,19 @@ EMountedAttackSide UCombatComponent::ResolveMountedAttackSide() const
 			const float SideDot = FVector::DotProduct(ToTarget, Horse->GetActorRightVector());
 			if (!FMath::IsNearlyZero(SideDot, 5.0f))
 				return SideDot < 0.0f ? EMountedAttackSide::Left : EMountedAttackSide::Right;
+		}
+		}
+	}
+	else if (Enemy)
+	{
+		if (const AEnemyAIController* AI = Cast<AEnemyAIController>(Enemy->GetController()))
+		{
+			if (AActor* Target = AI->GetCurrentTarget())
+			{
+				const float SideDot = FVector::DotProduct(Target->GetActorLocation() - Horse->GetActorLocation(), Horse->GetActorRightVector());
+				if (!FMath::IsNearlyZero(SideDot, 5.0f))
+					return SideDot < 0.0f ? EMountedAttackSide::Left : EMountedAttackSide::Right;
+			}
 		}
 	}
 
