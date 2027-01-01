@@ -150,7 +150,10 @@ bool UCombatTargetingComponent::HasLineOfSight(const AActor* Candidate) const
 	const bool bHit = GetWorld()->LineTraceSingleByChannel(
 		Hit, ViewLocation, TargetLocation, ECC_Visibility, Params);
 
-	return !bHit || Hit.GetActor() == Candidate;
+	if (!bHit || Hit.GetActor() == Candidate) return true;
+	if (const AHorseCharacter* HitHorse = Cast<AHorseCharacter>(Hit.GetActor()))
+		return HitHorse->RidingState == ERidingState::Mounted && HitHorse->CurrentRider == Candidate;
+	return false;
 }
 
 AActor* UCombatTargetingComponent::FindNearestMountedAttackTarget(AActor* MountActor, float MaxRange) const
@@ -235,6 +238,13 @@ AActor* UCombatTargetingComponent::FindBestTarget() const
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
 		AActor* Candidate = Overlap.GetActor();
+		// Mounted riders have no active capsule. Convert a horse overlap into its rider
+		// so manual lock, attack focus and rider-target montage selection use the character.
+		if (AHorseCharacter* Horse = Cast<AHorseCharacter>(Candidate))
+		{
+			if (Horse->RidingState == ERidingState::Mounted && IsValid(Horse->CurrentRider))
+				Candidate = Horse->CurrentRider;
+		}
 		const TWeakObjectPtr<AActor> CandidatePtr(Candidate);
 		if (!IsValidTarget(Candidate) || !IsWithinFocusRange(Candidate)
 			|| ConsideredActors.Contains(CandidatePtr))
