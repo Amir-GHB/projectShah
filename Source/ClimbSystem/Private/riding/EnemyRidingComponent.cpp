@@ -274,8 +274,10 @@ bool UEnemyRidingComponent::DriveHorseTowardLocation(const FVector& Location, fl
 	{
 		Movement->MaxWalkSpeed = MountedWalkSpeed;
 	}
+	// The horse is deliberately not possessed by the AI controller, so force the
+	// movement input through CharacterMovement instead of relying on possession.
 	CurrentHorse->AddMovementInput(CurrentHorse->GetActorForwardVector(),
-		FMath::Clamp(Distance / 500.0f, 0.25f, 1.0f));
+		FMath::Clamp(Distance / 500.0f, 0.25f, 1.0f), true);
 	return false;
 }
 
