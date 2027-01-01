@@ -143,15 +143,10 @@ void UBTTask_EnemyEngageTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint
 				|| Enemy->CombatComponent->IsRiposteWindowActive();
 			if (bGuardCanAttack && Enemy->TryAcquireAttackSlot(Target))
 			{
-				UAnimMontage* RiderAttackMontage = IsValid(TargetHorse) && IsValid(Enemy->CombatComponent->CurrentWeapon)
-					? Enemy->CombatComponent->CurrentWeapon->GetConfig().MountedTargetAttackMontage : nullptr;
-				if (IsValid(RiderAttackMontage))
-				{
-					Enemy->CombatComponent->HandleAICombatAttack(false, RiderAttackMontage);
-					if (Enemy->CombatComponent->CurrentCombatState == ECombatState::Idle)
-						Enemy->ReleaseAICombatSlot();
-				}
-				else if (Cast<AGuardEnemyCharacter>(Enemy))
+				// A mounted attacker uses its left/right mounted weapon set even when
+				// the opponent is mounted. MountedTargetAttackMontage is reserved for
+				// foot attackers striking a rider.
+				if (Cast<AGuardEnemyCharacter>(Enemy))
 				{
 					Enemy->CombatComponent->HandleAICombatAttack(false);
 					if (Enemy->CombatComponent->CurrentCombatState == ECombatState::Idle)
