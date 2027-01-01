@@ -296,6 +296,7 @@ void UEnemyRidingComponent::ReleaseHorse(bool bDetachRider)
 	AHorseCharacter* Horse = CurrentHorse;
 	if (IsValid(Horse))
 	{
+		if (!IsValid(Character) || Horse->CurrentRider == Character) StopHorse();
 		Horse->ReleaseRiderReservation(Character);
 		if (!IsValid(Character) || Horse->CurrentRider == Character)
 		{
