@@ -6,6 +6,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "riding/RidingComponent.h"
 #include "riding/EnemyRidingComponent.h"
+#include "riding/HorseCharacter.h"
 
 void UCombatAnimInstance::NativeInitializeAnimation()
 {
@@ -27,9 +28,11 @@ void UCombatAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		RefreshCachedReferences();
 	}
 
+	AHorseCharacter* MountedHorse = nullptr;
 	if (URidingComponent* Riding = IsValid(Character) ? Character->FindComponentByClass<URidingComponent>() : nullptr)
 	{
 		RidingState = Riding->RidingState;
+		if (Riding->IsMounted()) MountedHorse = Riding->GetCurrentHorse();
 		MountDirection = Riding->MountDirection;
 		bIsHorseHiding = Riding->bIsHorseHiding && Riding->IsMounted();
 		HorseHidingState = Riding->IsMounted() ? Riding->HorseHidingState : EHorseHidingState::NotHiding;
@@ -40,6 +43,7 @@ void UCombatAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	{
 		RidingState = EnemyRiding->RidingState;
 		MountDirection = EnemyRiding->MountDirection;
+		if (EnemyRiding->IsMounted()) MountedHorse = EnemyRiding->GetCurrentHorse();
 		bIsHorseHiding = false;
 		HorseHidingState = EHorseHidingState::NotHiding;
 		HorseHideSide = EHorseHideSide::None;
@@ -82,11 +86,15 @@ void UCombatAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		return;
 	}
 
-	const FVector Velocity = Character->GetVelocity();
+	// Attached riders may have near-zero actor velocity. Use the mount's velocity
+	// so rider locomotion/pose graphs receive the actual mounted movement speed.
+	const FVector Velocity = IsValid(MountedHorse) ? MountedHorse->GetVelocity() : Character->GetVelocity();
 	GroundSpeed = FVector(Velocity.X, Velocity.Y, 0.0f).Size();
 	bIsMoving = GroundSpeed > 3.0f;
 
-	if (const UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+	const UCharacterMovementComponent* Movement = IsValid(MountedHorse)
+		? MountedHorse->GetCharacterMovement() : Character->GetCharacterMovement();
+	if (IsValid(Movement))
 	{
 		bIsFalling = Movement->IsFalling();
 		bIsAccelerating = !Movement->GetCurrentAcceleration().IsNearlyZero();
