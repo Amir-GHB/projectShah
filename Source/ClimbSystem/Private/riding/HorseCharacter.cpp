@@ -183,7 +183,7 @@ bool AHorseCharacter::TryReserveForRider(AActor* Rider)
 
 void AHorseCharacter::ReleaseRiderReservation(AActor* Rider)
 {
-	if (!MountReservationOwner.IsValid() || MountReservationOwner.Get() == Rider)
+	if (!IsValid(Rider) || !MountReservationOwner.IsValid() || MountReservationOwner.Get() == Rider)
 	{
 		MountReservationOwner.Reset();
 	}
