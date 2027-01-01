@@ -257,9 +257,22 @@ void AEnemyAIController::HandleComboWindowOpened()
 	AEnemyCharacter* Enemy = ControlledEnemy.Get();
 	AActor* Target = CurrentTarget.Get();
 	if (!IsValid(Enemy) || !Enemy->CombatComponent || !IsValidCombatTarget(Target)) return;
-	if (FVector::Dist2D(Enemy->GetActorLocation(), Target->GetActorLocation()) <= Enemy->AttackRange &&
-		Enemy->CombatComponent->CurrentCombatState == ECombatState::ComboWindow)
+	AActor* EffectiveTarget = Target;
+	bool bMountedTarget = false;
+	if (const AHorseCharacter* Horse = Cast<AHorseCharacter>(Target))
+	{
+		if (Horse->RidingState == ERidingState::Mounted && IsValid(Horse->CurrentRider))
+		{
+			EffectiveTarget = Horse->CurrentRider;
+			bMountedTarget = true;
+		}
+	}
+	const float EffectiveRange = Enemy->AttackRange + (bMountedTarget ? 100.0f : 0.0f);
+	if (FVector::Dist2D(Enemy->GetActorLocation(), EffectiveTarget->GetActorLocation()) <= EffectiveRange
+		&& Enemy->CombatComponent->CurrentCombatState == ECombatState::ComboWindow)
+	{
 		Enemy->CombatComponent->HandleAttackInput();
+	}
 }
 
 void AEnemyAIController::HandleTargetPerceptionUpdated(AActor* Actor, FAIStimulus Stimulus)
