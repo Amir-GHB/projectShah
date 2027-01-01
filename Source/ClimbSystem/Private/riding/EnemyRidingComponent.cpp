@@ -68,7 +68,10 @@ void UEnemyRidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 		if (!IsValid(CurrentHorse) || CurrentHorse->CurrentRider != Character)
 		{
 			ReleaseHorse(true);
+			return;
 		}
+		const AEnemyAIController* AI = Cast<AEnemyAIController>(Character->GetController());
+		if (!AI || !IsValid(AI->GetCurrentTarget())) StopHorse();
 		return;
 	}
 
@@ -200,6 +203,7 @@ void UEnemyRidingComponent::FinishMount()
 	bTransitioning = false;
 	RidingState = ERidingState::Mounted;
 	Horse->SetRidingState(ERidingState::Mounted);
+	if (AEnemyAIController* AI = Cast<AEnemyAIController>(Character->GetController())) AI->StopMovement();
 	if (UCombatAnimInstance* Anim = Cast<UCombatAnimInstance>(Character->GetMesh()->GetAnimInstance()))
 	{
 		Anim->RidingState = RidingState;
@@ -247,8 +251,11 @@ void UEnemyRidingComponent::ReleaseHorse(bool bDetachRider)
 	if (IsValid(Horse))
 	{
 		Horse->ReleaseRiderReservation(Character);
-		Horse->SetCurrentRider(nullptr);
-		Horse->SetRidingState(ERidingState::Unmounted);
+		if (!IsValid(Character) || Horse->CurrentRider == Character)
+		{
+			Horse->SetCurrentRider(nullptr);
+			Horse->SetRidingState(ERidingState::Unmounted);
+		}
 	}
 	if (IsValid(Character) && bDetachRider)
 	{
