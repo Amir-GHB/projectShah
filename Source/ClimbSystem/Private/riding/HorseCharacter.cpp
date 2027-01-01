@@ -301,9 +301,8 @@ void AHorseCharacter::OnMove(const FInputActionValue& Value)
 	const FVector2D Input = Value.Get<FVector2D>();
 	if (!Controller || RidingState != ERidingState::Mounted) return;
 
-	// Remember that the player gave explicit move input this frame (momentum must not fight it).
 	if (!Input.IsNearlyZero(0.05f)) LastMoveInputFrame = GFrameCounter;
-	if (Input.Y > 0.1f) LastForwardInputFrame = GFrameCounter; // sprinting needs forward input
+	if (Input.Y > 0.1f) LastForwardInputFrame = GFrameCounter;
 
 	const float DeltaSeconds = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
 	if (Input.Y < -0.05f)
@@ -321,20 +320,34 @@ void AHorseCharacter::OnMove(const FInputActionValue& Value)
 	else
 	{
 		TargetMaxSpeed = bIsSprinting ? SprintSpeed : WalkSpeed;
-		const float CurrentYaw = GetActorRotation().Yaw;
-		const float DesiredYaw = Controller->GetControlRotation().Yaw;
-		const float NewYaw = FMath::FixedTurn(CurrentYaw, DesiredYaw, GetEffectiveTurnRate() * DeltaSeconds);
-		SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
-		AddMovementInput(GetActorForwardVector(), Input.Y);
+		if (Input.Y > 0.05f)
+		{
+			// Forward input lets the moving horse follow the camera's heading.
+			const float NewYaw = FMath::FixedTurn(GetActorRotation().Yaw,
+				Controller->GetControlRotation().Yaw, GetEffectiveTurnRate() * DeltaSeconds);
+			SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
+			AddMovementInput(GetActorForwardVector(), Input.Y);
+		}
 	}
 
-	if (bAllowStrafeMovement && !FMath::IsNearlyZero(Input.X))
+	if (!FMath::IsNearlyZero(Input.X, 0.05f))
 	{
-		AddMovementInput(GetActorRightVector(), Input.X * 0.5f);
-	}
-	else if (!FMath::IsNearlyZero(Input.X))
-	{
-		AddActorWorldRotation(FRotator(0.0f, Input.X * GetEffectiveTurnRate() * DeltaSeconds, 0.0f));
+		// A/D initiates a curved forward turn. The horse turns first, while the
+		// camera is allowed to ease toward the new heading in Tick().
+		if (!bAllowStrafeMovement)
+		{
+			AddActorWorldRotation(FRotator(0.0f,
+				Input.X * GetEffectiveTurnRate() * DeltaSeconds, 0.0f));
+			if (Input.Y >= -0.05f)
+			{
+				AddMovementInput(GetActorForwardVector(),
+					FMath::Abs(Input.X) * SideTurnMoveInputScale);
+			}
+		}
+		else
+		{
+			AddMovementInput(GetActorRightVector(), Input.X * 0.5f);
+		}
 	}
 }
 
@@ -373,8 +386,9 @@ void AHorseCharacter::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// Mouse input may steer an already-moving horse, but never starts movement.
+	SteerMovingHorseFromLook(DeltaSeconds);
 	RecenterCameraToHorse(DeltaSeconds);
-	AddSmallForwardMomentum(DeltaSeconds);
 }
 
 bool AHorseCharacter::IsLookFollowSuppressed() const
@@ -393,6 +407,19 @@ void AHorseCharacter::UpdateLookAngle(float DeltaSeconds)
 	const float Delta = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Controller->GetControlRotation().Yaw);
 	RawLookAngle = FMath::Clamp(Delta, -MaxLookAngle, MaxLookAngle);
 	LookAngleDamp = FMath::FInterpTo(LookAngleDamp, RawLookAngle, DeltaSeconds, LookAngleInterpSpeed);
+}
+
+void AHorseCharacter::SteerMovingHorseFromLook(float DeltaSeconds)
+{
+	if (GetCurrentHorseSpeed() <= MinSpeedForCameraRecenter || !Controller || !GetWorld()) return;
+
+	// Only recent mouse activity steers the moving horse. When idle, the camera
+	// is free to look around and the horse remains on its current heading.
+	if (GetWorld()->GetTimeSeconds() - LastLookInputTime > CameraSteerInputGracePeriod) return;
+
+	const float NewYaw = FMath::FixedTurn(GetActorRotation().Yaw,
+		Controller->GetControlRotation().Yaw, GetEffectiveTurnRate() * DeltaSeconds);
+	SetActorRotation(FRotator(0.0f, NewYaw, 0.0f));
 }
 
 void AHorseCharacter::RecenterCameraToHorse(float DeltaSeconds)
