@@ -116,7 +116,7 @@ bool URidingComponent::TryMountNearbyHorse()
 bool URidingComponent::TryMountHorse(AHorseCharacter* Horse, EHorseMountDirection Direction)
 {
 	ACombatCharacterBase* Character = Rider.Get();
-	if (!IsValid(Character) || !IsValid(Horse) || !Horse->CanAcceptRider()
+	if (!IsValid(Character) || !IsValid(Horse) || !Horse->CanAcceptRiderFor(Character)
 		|| RidingState != ERidingState::Unmounted || Direction == EHorseMountDirection::None)
 	{
 		return false;
@@ -134,7 +134,7 @@ bool URidingComponent::TryMountHorse(AHorseCharacter* Horse, EHorseMountDirectio
 	}
 
 	APlayerController* PC = Cast<APlayerController>(Character->GetController());
-	if (!PC) return false;
+	if (!PC || !Horse->TryReserveForRider(Character)) return false;
 
 	CurrentHorse = Horse;
 	CachedPlayerController = PC;
