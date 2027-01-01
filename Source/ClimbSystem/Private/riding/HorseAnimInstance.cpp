@@ -150,6 +150,7 @@ void UHorseAnimInstance::UpdateLookRotation(const AHorseCharacter* Horse, float 
 		}
 	};
 	NeckRotation  = MakeTwist(NeckMaxYaw,  StepLazy(NeckLazy,  RotationAngle, DeltaSeconds, NeckFollowScale));
+	HeadRotation  = MakeTwist(HeadMaxYaw,  StepLazy(HeadLazy,  RotationAngle, DeltaSeconds, HeadFollowScale));
 	ChestRotation = MakeTwist(ChestMaxYaw, StepLazy(ChestLazy, RotationAngle, DeltaSeconds, ChestFollowScale));
 	SpineRotation = MakeTwist(SpineMaxYaw, StepLazy(SpineLazy, RotationAngle, DeltaSeconds, SpineFollowScale));
 	HipRotation   = MakeTwist(HipMaxYaw,   StepLazy(HipLazy,   RotationAngle, DeltaSeconds, HipFollowScale));
