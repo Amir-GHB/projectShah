@@ -52,7 +52,7 @@ void UEnemyRidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 
 	if (Character->DamageHandlerComponent && Character->DamageHandlerComponent->bIsDead)
 	{
-		ReleaseHorse(true);
+		ReleaseHorse(true, false);
 		SetComponentTickEnabled(false);
 		return;
 	}
@@ -297,7 +297,7 @@ void UEnemyRidingComponent::StopHorse()
 	}
 }
 
-void UEnemyRidingComponent::ReleaseHorse(bool bDetachRider)
+void UEnemyRidingComponent::ReleaseHorse(bool bDetachRider, bool bRestoreMovement)
 {
 	AEnemyCharacter* Character = Enemy.Get();
 	AHorseCharacter* Horse = CurrentHorse;
@@ -318,12 +318,15 @@ void UEnemyRidingComponent::ReleaseHorse(bool bDetachRider)
 	if (IsValid(Character) && bDetachRider)
 	{
 		Character->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-		if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
-			Capsule->SetCollisionEnabled(PreviousCapsuleCollision);
-		if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+		if (bRestoreMovement)
 		{
-			Movement->SetMovementMode(MOVE_Walking);
-			Movement->StopMovementImmediately();
+			if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
+				Capsule->SetCollisionEnabled(PreviousCapsuleCollision);
+			if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+			{
+				Movement->SetMovementMode(MOVE_Walking);
+				Movement->StopMovementImmediately();
+			}
 		}
 	}
 	if (bPausedBrainForMount)
