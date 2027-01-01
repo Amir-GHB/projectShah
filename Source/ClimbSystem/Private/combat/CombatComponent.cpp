@@ -814,7 +814,8 @@ bool UCombatComponent::StartNewCombo()
 				bTargetMounted = TargetRiding->IsMounted();
 			if (const UEnemyRidingComponent* TargetEnemyRiding = SelectedTarget->FindComponentByClass<UEnemyRidingComponent>())
 				bTargetMounted = bTargetMounted || TargetEnemyRiding->IsMounted();
-			if (bTargetMounted && IsValid(CurrentWeapon))
+			if (bTargetMounted && IsValid(CurrentWeapon)
+				&& CurrentWeaponType != EWeaponType::Bow && CurrentWeaponType != EWeaponType::Rope)
 				AIOverrideMontage = CurrentWeapon->GetConfig().MountedTargetAttackMontage;
 		}
 	}
@@ -1157,6 +1158,25 @@ void UCombatComponent::BeginAttackPositioning()
 				Target = AIController->GetCurrentTarget();
 			}
 		}
+	}
+
+	bool bTargetMounted = false;
+	if (const AHorseCharacter* TargetHorse = Cast<AHorseCharacter>(Target))
+	{
+		bTargetMounted = TargetHorse->RidingState == ERidingState::Mounted && IsValid(TargetHorse->CurrentRider);
+	}
+	if (IsValid(Target))
+	{
+		if (const URidingComponent* TargetRiding = Target->FindComponentByClass<URidingComponent>())
+			bTargetMounted = bTargetMounted || TargetRiding->IsMounted();
+		if (const UEnemyRidingComponent* TargetEnemyRiding = Target->FindComponentByClass<UEnemyRidingComponent>())
+			bTargetMounted = bTargetMounted || TargetEnemyRiding->IsMounted();
+	}
+	if (bTargetMounted)
+	{
+		if (UCombatPositioningComponent* Positioning = OwningCharacter->FindComponentByClass<UCombatPositioningComponent>())
+			Positioning->EndAttackPositioning();
+		return;
 	}
 
 	if (UCombatPositioningComponent* Positioning =
