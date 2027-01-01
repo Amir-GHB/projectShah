@@ -218,7 +218,8 @@ FTransform AHorseCharacter::GetDismountWorldTransform(EHorseMountDirection Direc
 void AHorseCharacter::SetCurrentRider(ACharacter* Rider)
 {
 	CurrentRider = Rider;
-	if (IsValid(Rider)) ReleaseRiderReservation(Rider);
+	// Assigning or clearing the rider also consumes/releases any outstanding claim.
+	ReleaseRiderReservation(Rider);
 	RiderCombatComponent = IsValid(Rider) ? Rider->FindComponentByClass<UCombatComponent>() : nullptr;
 }
 
