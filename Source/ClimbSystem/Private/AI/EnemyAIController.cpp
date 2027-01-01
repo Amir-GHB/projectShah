@@ -155,7 +155,13 @@ void AEnemyAIController::SetCurrentTarget(AActor* Target)
 		if (IsValid(Target))
 		{
 			Target->OnDestroyed.AddUniqueDynamic(this, &AEnemyAIController::HandleCurrentTargetDestroyed);
-			if (UDamageHandlerComponent* TargetHandler = Target->FindComponentByClass<UDamageHandlerComponent>())
+			AActor* DamageTarget = Target;
+			if (const AHorseCharacter* Horse = Cast<AHorseCharacter>(Target))
+			{
+				if (Horse->RidingState == ERidingState::Mounted && IsValid(Horse->CurrentRider))
+					DamageTarget = Horse->CurrentRider;
+			}
+			if (UDamageHandlerComponent* TargetHandler = DamageTarget->FindComponentByClass<UDamageHandlerComponent>())
 			{
 				CurrentTargetDamageHandler = TargetHandler;
 				TargetHandler->OnDeath.AddUniqueDynamic(this, &AEnemyAIController::HandleCurrentTargetDeath);
