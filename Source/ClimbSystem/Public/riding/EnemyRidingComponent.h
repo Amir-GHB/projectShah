@@ -52,6 +52,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Enemy|Riding|Mounting")
 	TObjectPtr<UAnimMontage> MountRightMontage = nullptr;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Enemy|Riding|Mounting")
+	TObjectPtr<UAnimMontage> MountRearMontage = nullptr;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Enemy|Riding|Movement", meta=(ClampMin="0.0"))
 	float MountedWalkSpeed = 450.0f;
 
