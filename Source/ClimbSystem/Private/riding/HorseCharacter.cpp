@@ -253,6 +253,11 @@ void AHorseCharacter::SetSprinting(bool bEnable)
 	// Starting is decided in UpdateSprint (needs forward input).
 }
 
+void AHorseCharacter::SetAIMovementSpeed(float Speed)
+{
+	TargetMaxSpeed = FMath::Max(0.0f, Speed);
+}
+
 bool AHorseCharacter::CanStartSprint() const
 {
 	return RidingState == ERidingState::Mounted;
