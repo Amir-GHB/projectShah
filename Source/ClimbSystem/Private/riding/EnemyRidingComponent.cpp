@@ -91,6 +91,14 @@ void UEnemyRidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 			return;
 		}
 
+		const float Now = GetWorld()->GetTimeSeconds();
+		if (Now - ReservationStartTime > HorseReservationTimeout)
+		{
+			AI->StopMovement();
+			ReleaseHorse(false);
+			return;
+		}
+
 		const FVector Approach = GetMountApproachLocation(CurrentHorse, MountDirection);
 		const float Distance = FVector::Dist2D(Character->GetActorLocation(), Approach);
 		if (Distance <= MountStartDistance)
@@ -100,12 +108,17 @@ void UEnemyRidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 			return;
 		}
 
-		const float Now = GetWorld()->GetTimeSeconds();
 		if (Now - LastMoveRequestTime > 0.35f
 			|| FVector::DistSquared2D(Approach, LastMoveGoal) > FMath::Square(100.0f)
 			|| AI->GetMoveStatus() == EPathFollowingStatus::Idle)
 		{
-			AI->MoveToLocation(Approach, FMath::Max(50.0f, MountStartDistance * 0.65f), true, true, true);
+			const EPathFollowingRequestResult::Type MoveResult =
+				AI->MoveToLocation(Approach, FMath::Max(50.0f, MountStartDistance * 0.65f), true, true, true);
+			if (MoveResult == EPathFollowingRequestResult::Failed)
+			{
+				ReleaseHorse(false);
+				return;
+			}
 			LastMoveGoal = Approach;
 			LastMoveRequestTime = Now;
 		}
@@ -140,6 +153,7 @@ void UEnemyRidingComponent::SearchAndApproachHorse()
 	MountDirection = bBehind ? EHorseMountDirection::Center
 		: (Side < 0.0f ? EHorseMountDirection::Left : EHorseMountDirection::Right);
 	CurrentHorse = BestHorse;
+	ReservationStartTime = World->GetTimeSeconds();
 	LastMoveGoal = FVector::ZeroVector;
 	LastMoveRequestTime = -1000.0f;
 }
@@ -269,6 +283,7 @@ void UEnemyRidingComponent::ReleaseHorse(bool bDetachRider)
 		}
 	}
 	CurrentHorse = nullptr;
+	ReservationStartTime = -1000.0f;
 	RidingState = ERidingState::Unmounted;
 	MountDirection = EHorseMountDirection::None;
 	bTransitioning = false;
