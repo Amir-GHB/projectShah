@@ -13,7 +13,7 @@ The enemy's `UEnemyRidingComponent` automatically:
 
 The reservation is exclusive during the approach, not just after mounting. Player mounting uses the same horse reservation, so an AI and player cannot claim the same horse concurrently.
 
-Tune `HorseSearchRadius`, `MountStartDistance`, `MountTransitionDuration`, and `HorseReservationTimeout` on the EnemyRidingComponent. Assign `MountLeftMontage`, `MountRightMontage`, and `MountRearMontage` where suitable animations exist. A missing montage does not prevent mounting.
+Tune `HorseSearchRadius`, `MountStartDistance`, `MountTransitionDuration`, `HorseReservationTimeout`, `MountedWalkSpeed`, and `MountedTurnRate` on the EnemyRidingComponent. Assign `MountLeftMontage`, `MountRightMontage`, and `MountRearMontage` where suitable animations exist. A missing montage does not prevent mounting.
 
 ## Horse setup
 
@@ -31,7 +31,7 @@ Mounted enemies continue using the existing `UCombatComponent` and `BTTask_Enemy
 
 Assign `MountedTargetAttackMontage` on each melee weapon that should have a dedicated foot-to-rider attack. Assign the side-specific mounted attack montages on weapons used by mounted attackers. Missing rider-target montages fall back to the ordinary configured attack path.
 
-The rider capsule is disabled while mounted. Weapon hit resolution already maps a hit on a ridden horse back to its current rider, and player target acquisition now performs the same mapping so mounted riders can be selected and locked.
+The rider capsule is disabled while mounted. Weapon hit resolution already maps a hit on a ridden horse back to its current rider, and player target acquisition now performs the same mapping so mounted riders can be selected and locked. `UCombatAnimInstance` reads the enemy riding state and uses the horse velocity for rider locomotion speed, so the enemy rider AnimBP should continue using its existing `RidingState`, `MountDirection`, and `GroundSpeed` variables.
 
 ## AI considerations
 
