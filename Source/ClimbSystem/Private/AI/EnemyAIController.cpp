@@ -287,7 +287,13 @@ void AEnemyAIController::HandleTargetPerceptionUpdated(AActor* Actor, FAIStimulu
 	{
 		if (Stimulus.WasSuccessfullySensed() && IsValidCombatTarget(Actor))
 		{
-			if (UCombatComponent* PlayerCombat = Actor->FindComponentByClass<UCombatComponent>())
+			AActor* EncounterTarget = Actor;
+			if (const AHorseCharacter* Horse = Cast<AHorseCharacter>(Actor))
+			{
+				if (Horse->RidingState == ERidingState::Mounted && IsValid(Horse->CurrentRider))
+					EncounterTarget = Horse->CurrentRider;
+			}
+			if (UCombatComponent* PlayerCombat = EncounterTarget->FindComponentByClass<UCombatComponent>())
 				PlayerCombat->RegisterEncounterEnemy(Enemy);
 			SetCurrentTarget(Actor);
 			if (UCharacterMovementComponent* Movement = Enemy->GetCharacterMovement())
