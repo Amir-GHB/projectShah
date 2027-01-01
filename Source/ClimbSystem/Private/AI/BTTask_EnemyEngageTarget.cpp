@@ -48,6 +48,7 @@ void UBTTask_EnemyEngageTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint
 			 Enemy->CombatComponent->IsParryAttemptActive()))))
 	{
 		Controller->StopMovement();
+		if (Enemy && Enemy->EnemyRidingComponent) Enemy->EnemyRidingComponent->StopHorse();
 		return;
 	}
 
