@@ -13,6 +13,7 @@ class UCombatPositioningComponent;
 class UDamageHandlerComponent;
 class UDamageReactionComponent;
 class UMotionWarpingComponent;
+class UEnemyRidingComponent;
 class ACombatProjectile;
 class UAnimMontage;
 class UBehaviorTree;
@@ -49,6 +50,13 @@ public:
 	TObjectPtr<UDamageReactionComponent> DamageReactionComponent;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Enemy|Combat|Motion Warping")
 	TObjectPtr<UMotionWarpingComponent> MotionWarpingComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Enemy|Riding")
+	TObjectPtr<UEnemyRidingComponent> EnemyRidingComponent;
+
+	/** Allows this enemy to reserve a nearby horse, approach it and mount automatically. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enemy|Riding")
+	bool bCanRide = false;
 
 	/** True while the rope weapon temporarily owns this enemy's movement and animation. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Enemy|Rope")
