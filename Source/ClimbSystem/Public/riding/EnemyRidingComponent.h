@@ -87,6 +87,7 @@ private:
 	ECollisionEnabled::Type PreviousCapsuleCollision = ECollisionEnabled::QueryAndPhysics;
 	bool bTransitioning = false;
 	bool bPreviousUseControllerRotationYaw = false;
+	bool bHasCapturedRiderRotationSetting = false;
 	bool bPausedBrainForMount = false;
 
 	void SearchAndApproachHorse();
