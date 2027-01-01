@@ -212,6 +212,7 @@ void UEnemyRidingComponent::BeginMount(AHorseCharacter* Horse, EHorseMountDirect
 	}
 
 	bPreviousUseControllerRotationYaw = Character->bUseControllerRotationYaw;
+	bHasCapturedRiderRotationSetting = true;
 	Character->bUseControllerRotationYaw = false;
 	TransitionStart = Character->GetActorTransform();
 	TransitionTarget = Horse->GetMountWorldTransform(Direction);
@@ -325,7 +326,11 @@ void UEnemyRidingComponent::ReleaseHorse(bool bDetachRider, bool bRestoreMovemen
 	if (IsValid(Character) && bDetachRider)
 	{
 		Character->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-		Character->bUseControllerRotationYaw = bPreviousUseControllerRotationYaw;
+		if (bHasCapturedRiderRotationSetting)
+		{
+			Character->bUseControllerRotationYaw = bPreviousUseControllerRotationYaw;
+			bHasCapturedRiderRotationSetting = false;
+		}
 		if (bRestoreMovement)
 		{
 			if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
