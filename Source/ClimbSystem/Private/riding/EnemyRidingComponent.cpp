@@ -1,0 +1,268 @@
+// Copyright Epic Games / Modular Combat System. All Rights Reserved.
+
+#include "riding/EnemyRidingComponent.h"
+
+#include "riding/HorseCharacter.h"
+#include "combat/EnemyCharacter.h"
+#include "combat/CombatComponent.h"
+#include "combat/DamageHandlerComponent.h"
+#include "combat/CombatAnimInstance.h"
+#include "AI/EnemyAIController.h"
+#include "Animation/AnimInstance.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Navigation/PathFollowingComponent.h"
+
+UEnemyRidingComponent::UEnemyRidingComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
+}
+
+void UEnemyRidingComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	Enemy = Cast<AEnemyCharacter>(GetOwner());
+	if (AEnemyCharacter* Character = Enemy.Get(); IsValid(Character) && Character->bCanRide)
+	{
+		SetComponentTickEnabled(true);
+	}
+}
+
+void UEnemyRidingComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	ReleaseHorse(true);
+	Super::EndPlay(EndPlayReason);
+}
+
+void UEnemyRidingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	AEnemyCharacter* Character = Enemy.Get();
+	if (!IsValid(Character) || !Character->bCanRide) return;
+
+	if (Character->DamageHandlerComponent && Character->DamageHandlerComponent->bIsDead)
+	{
+		ReleaseHorse(true);
+		SetComponentTickEnabled(false);
+		return;
+	}
+
+	if (bTransitioning)
+	{
+		TransitionElapsed += DeltaTime;
+		const float Alpha = FMath::Clamp(TransitionElapsed / FMath::Max(0.05f, MountTransitionDuration), 0.0f, 1.0f);
+		const float Smooth = FMath::InterpEaseInOut(0.0f, 1.0f, Alpha, 2.0f);
+		Character->SetActorLocationAndRotation(
+			FMath::Lerp(TransitionStart.GetLocation(), TransitionTarget.GetLocation(), Smooth),
+			FQuat::Slerp(TransitionStart.GetRotation(), TransitionTarget.GetRotation(), Smooth),
+			false, nullptr, ETeleportType::TeleportPhysics);
+		if (Alpha >= 1.0f) FinishMount();
+		return;
+	}
+
+	if (RidingState == ERidingState::Mounted)
+	{
+		if (!IsValid(CurrentHorse) || CurrentHorse->CurrentRider != Character)
+		{
+			ReleaseHorse(true);
+		}
+		return;
+	}
+
+	if (RidingState == ERidingState::Unmounted && !IsValid(CurrentHorse))
+	{
+		const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+		if (Now - LastSearchTime >= 1.0f) SearchAndApproachHorse();
+		return;
+	}
+
+	if (RidingState == ERidingState::Unmounted && IsValid(CurrentHorse))
+	{
+		AEnemyAIController* AI = Cast<AEnemyAIController>(Character->GetController());
+		if (!AI || !CurrentHorse->CanAcceptRiderFor(Character))
+		{
+			ReleaseHorse(false);
+			return;
+		}
+
+		const FVector Approach = GetMountApproachLocation(CurrentHorse, MountDirection);
+		const float Distance = FVector::Dist2D(Character->GetActorLocation(), Approach);
+		if (Distance <= MountStartDistance)
+		{
+			AI->StopMovement();
+			BeginMount(CurrentHorse, MountDirection);
+			return;
+		}
+
+		const float Now = GetWorld()->GetTimeSeconds();
+		if (Now - LastMoveRequestTime > 0.35f
+			|| FVector::DistSquared2D(Approach, LastMoveGoal) > FMath::Square(100.0f)
+			|| AI->GetMoveStatus() == EPathFollowingStatus::Idle)
+		{
+			AI->MoveToLocation(Approach, FMath::Max(50.0f, MountStartDistance * 0.65f), true, true, true);
+			LastMoveGoal = Approach;
+			LastMoveRequestTime = Now;
+		}
+	}
+}
+
+void UEnemyRidingComponent::SearchAndApproachHorse()
+{
+	AEnemyCharacter* Character = Enemy.Get();
+	UWorld* World = GetWorld();
+	if (!IsValid(Character) || !World || RidingState != ERidingState::Unmounted) return;
+	LastSearchTime = World->GetTimeSeconds();
+
+	AHorseCharacter* BestHorse = nullptr;
+	float BestDistanceSq = FMath::Square(HorseSearchRadius);
+	for (TActorIterator<AHorseCharacter> It(World); It; ++It)
+	{
+		AHorseCharacter* Horse = *It;
+		if (!IsValid(Horse) || !Horse->CanAcceptRider()) continue;
+		const float DistanceSq = FVector::DistSquared2D(Character->GetActorLocation(), Horse->GetActorLocation());
+		if (DistanceSq < BestDistanceSq)
+		{
+			BestDistanceSq = DistanceSq;
+			BestHorse = Horse;
+		}
+	}
+	if (!IsValid(BestHorse) || !BestHorse->TryReserveForRider(Character)) return;
+
+	const FVector ToEnemy = Character->GetActorLocation() - BestHorse->GetActorLocation();
+	const float Side = FVector::DotProduct(ToEnemy, BestHorse->GetActorRightVector());
+	const bool bBehind = FVector::DotProduct(ToEnemy, BestHorse->GetActorForwardVector()) < -0.35f;
+	MountDirection = bBehind ? EHorseMountDirection::Center
+		: (Side < 0.0f ? EHorseMountDirection::Left : EHorseMountDirection::Right);
+	CurrentHorse = BestHorse;
+	LastMoveGoal = FVector::ZeroVector;
+	LastMoveRequestTime = -1000.0f;
+}
+
+FVector UEnemyRidingComponent::GetMountApproachLocation(const AHorseCharacter* Horse, EHorseMountDirection Direction) const
+{
+	if (!IsValid(Horse)) return FVector::ZeroVector;
+	const FVector Side = Horse->GetActorRightVector() * (Direction == EHorseMountDirection::Left ? -1.0f : 1.0f);
+	return Horse->GetActorLocation() + Side * 135.0f - Horse->GetActorForwardVector() * 15.0f;
+}
+
+void UEnemyRidingComponent::BeginMount(AHorseCharacter* Horse, EHorseMountDirection Direction)
+{
+	AEnemyCharacter* Character = Enemy.Get();
+	if (!IsValid(Character) || !IsValid(Horse) || !Horse->CanAcceptRiderFor(Character)) return;
+	if (Character->CombatComponent && Character->CombatComponent->CurrentCombatState != ECombatState::Idle
+		&& Character->CombatComponent->CurrentCombatState != ECombatState::Recovering)
+	{
+		return;
+	}
+
+	TransitionStart = Character->GetActorTransform();
+	TransitionTarget = Horse->GetMountWorldTransform(Direction);
+	TransitionElapsed = 0.0f;
+	bTransitioning = true;
+	RidingState = ERidingState::Mounting;
+	MountDirection = Direction;
+	Horse->SetCurrentRider(Character);
+	Horse->SetRidingState(ERidingState::Mounting);
+	if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
+	{
+		PreviousCapsuleCollision = Capsule->GetCollisionEnabled();
+		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
+	UAnimMontage* Montage = Direction == EHorseMountDirection::Left ? MountLeftMontage : MountRightMontage;
+	if (IsValid(Montage) && Character->GetMesh())
+	{
+		if (UAnimInstance* Anim = Character->GetMesh()->GetAnimInstance()) Anim->Montage_Play(Montage);
+	}
+}
+
+void UEnemyRidingComponent::FinishMount()
+{
+	AEnemyCharacter* Character = Enemy.Get();
+	if (!IsValid(Character) || !IsValid(CurrentHorse)) { ReleaseHorse(true); return; }
+	AHorseCharacter* Horse = CurrentHorse;
+	if (USkeletalMeshComponent* HorseMesh = Horse->GetMesh(); HorseMesh && HorseMesh->DoesSocketExist(Horse->RiderAttachSocketName))
+	{
+		Character->AttachToComponent(HorseMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, Horse->RiderAttachSocketName);
+	}
+	else
+	{
+		Character->AttachToActor(Horse, FAttachmentTransformRules::KeepWorldTransform);
+	}
+	bTransitioning = false;
+	RidingState = ERidingState::Mounted;
+	Horse->SetRidingState(ERidingState::Mounted);
+	if (UCombatAnimInstance* Anim = Cast<UCombatAnimInstance>(Character->GetMesh()->GetAnimInstance()))
+	{
+		Anim->RidingState = RidingState;
+		Anim->MountDirection = MountDirection;
+	}
+}
+
+bool UEnemyRidingComponent::DriveHorseTowardLocation(const FVector& Location, float StopDistance, float DeltaTime)
+{
+	if (!IsMounted() || !IsValid(CurrentHorse)) return false;
+	const FVector HorseLocation = CurrentHorse->GetActorLocation();
+	FVector ToGoal = Location - HorseLocation;
+	ToGoal.Z = 0.0f;
+	const float Distance = ToGoal.Size();
+	if (Distance <= FMath::Max(0.0f, StopDistance))
+	{
+		StopHorse();
+		return true;
+	}
+	const FRotator DesiredRotation(0.0f, ToGoal.Rotation().Yaw, 0.0f);
+	const FRotator NewRotation = FMath::RInterpTo(CurrentHorse->GetActorRotation(), DesiredRotation, DeltaTime, 3.5f);
+	CurrentHorse->SetActorRotation(NewRotation);
+	if (UCharacterMovementComponent* Movement = CurrentHorse->GetCharacterMovement())
+	{
+		Movement->MaxWalkSpeed = MountedWalkSpeed;
+	}
+	CurrentHorse->AddMovementInput(CurrentHorse->GetActorForwardVector(),
+		FMath::Clamp(Distance / 500.0f, 0.25f, 1.0f));
+	return false;
+}
+
+void UEnemyRidingComponent::StopHorse()
+{
+	if (IsValid(CurrentHorse))
+	{
+		if (UCharacterMovementComponent* Movement = CurrentHorse->GetCharacterMovement())
+			Movement->StopMovementImmediately();
+	}
+}
+
+void UEnemyRidingComponent::ReleaseHorse(bool bDetachRider)
+{
+	AEnemyCharacter* Character = Enemy.Get();
+	AHorseCharacter* Horse = CurrentHorse;
+	if (IsValid(Horse))
+	{
+		Horse->ReleaseRiderReservation(Character);
+		Horse->SetCurrentRider(nullptr);
+		Horse->SetRidingState(ERidingState::Unmounted);
+	}
+	if (IsValid(Character) && bDetachRider)
+	{
+		Character->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+		if (UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
+			Capsule->SetCollisionEnabled(PreviousCapsuleCollision);
+		if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+		{
+			Movement->SetMovementMode(MOVE_Walking);
+			Movement->StopMovementImmediately();
+		}
+	}
+	CurrentHorse = nullptr;
+	RidingState = ERidingState::Unmounted;
+	MountDirection = EHorseMountDirection::None;
+	bTransitioning = false;
+}
