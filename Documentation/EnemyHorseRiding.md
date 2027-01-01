@@ -13,7 +13,7 @@ The enemy's `UEnemyRidingComponent` automatically:
 
 The reservation is exclusive during the approach, not just after mounting. Player mounting uses the same horse reservation, so an AI and player cannot claim the same horse concurrently.
 
-Tune `HorseSearchRadius`, `MountStartDistance`, `MountTransitionDuration`, and `HorseReservationTimeout` on the EnemyRidingComponent. Assign `MountLeftMontage` and `MountRightMontage` where suitable animations exist. A missing montage does not prevent mounting.
+Tune `HorseSearchRadius`, `MountStartDistance`, `MountTransitionDuration`, and `HorseReservationTimeout` on the EnemyRidingComponent. Assign `MountLeftMontage`, `MountRightMontage`, and `MountRearMontage` where suitable animations exist. A missing montage does not prevent mounting.
 
 ## Horse setup
 
