@@ -9,6 +9,7 @@
 #include "CoreMinimal.h"
 
 #include "GameFramework/Character.h"
+#include "combat/CombatTypes.h"
 
 #include "CombatCharacterBase.generated.h"
 
@@ -417,6 +418,9 @@ protected:
 	void OnMove(const FInputActionValue& Value);
 	void OnMoveCompleted(const FInputActionValue& Value);
 	void OnClimbTriggered(const FInputActionValue& Value);
+
+	UFUNCTION()
+	void HandleCombatStateChanged(ECombatState NewState);
 
 	void OnLook(const FInputActionValue& Value);
 
