@@ -92,7 +92,7 @@ public:
 
     /** Leave the route and restore the character's previous movement mode. */
     UFUNCTION(BlueprintCallable, Category="Climbing|Runtime")
-    void StopClimbing();
+    void StopClimbing(bool bRestoreMovementMode = true);
 
     /** Called by a climb movement animation notify state when its movement window opens. */
     UFUNCTION(BlueprintCallable, Category="Climbing|Animation")
