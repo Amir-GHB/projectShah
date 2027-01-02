@@ -7,6 +7,7 @@
 #include "riding/RidingComponent.h"
 #include "riding/EnemyRidingComponent.h"
 #include "riding/HorseCharacter.h"
+#include "climb/ClimbRuntimeComponent.h"
 
 void UCombatAnimInstance::NativeInitializeAnimation()
 {
@@ -55,6 +56,25 @@ void UCombatAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		bIsHorseHiding = false;
 		HorseHidingState = EHorseHidingState::NotHiding;
 		HorseHideSide = EHorseHideSide::None;
+	}
+
+	if (UClimbRuntimeComponent* Climb = IsValid(Character)
+		? Character->FindComponentByClass<UClimbRuntimeComponent>() : nullptr)
+	{
+		bIsClimbing = Climb->IsClimbing();
+		ClimbRuntimeState = Climb->GetRuntimeState();
+		const FClimbAnimationState State = Climb->GetAnimationState();
+		ClimbMovementType = State.MovementType;
+		ClimbHandSide = State.HandSide;
+		ClimbDirection = State.Direction;
+	}
+	else
+	{
+		bIsClimbing = false;
+		ClimbRuntimeState = EClimbRuntimeState::Inactive;
+		ClimbMovementType = EClimbMovementType::None;
+		ClimbHandSide = EClimbHandSide::Right;
+		ClimbDirection = FVector2D::ZeroVector;
 	}
 
 	if (UCombatComponent* Combat = CachedCombatComponent.Get())
