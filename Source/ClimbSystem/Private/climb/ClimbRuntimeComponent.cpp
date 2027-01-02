@@ -105,7 +105,7 @@ bool UClimbRuntimeComponent::StartClimbing()
     return true;
 }
 
-void UClimbRuntimeComponent::StopClimbing()
+void UClimbRuntimeComponent::StopClimbing(const bool bRestoreMovementMode)
 {
     if (!IsClimbing())
     {
@@ -113,7 +113,7 @@ void UClimbRuntimeComponent::StopClimbing()
     }
 
     ACharacter* Character = Cast<ACharacter>(GetOwner());
-    if (IsValid(Character))
+    if (bRestoreMovementMode && IsValid(Character))
     {
         if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
         {
