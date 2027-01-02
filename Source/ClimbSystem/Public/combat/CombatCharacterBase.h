@@ -53,6 +53,7 @@ class UHorseWeaponAccessComponent;
 class AHorseCharacter;
 
 class AThrowableTreeActor;
+class UClimbRuntimeComponent;
 
 struct FInputActionValue;
 
@@ -112,6 +113,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
 
 	TObjectPtr<UInteractionComponent> InteractionComponent;
+
+	/** Replaceable runtime climbing implementation. Character input talks only to this component's public API. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Traversal")
+	TObjectPtr<UClimbRuntimeComponent> ClimbRuntimeComponent;
 
 
 
@@ -333,6 +338,10 @@ protected:
 
 	TObjectPtr<UInputAction> JumpAction;
 
+	/** Press to attach to the nearest authored climb route, or detach while climbing. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Traversal")
+	TObjectPtr<UInputAction> ClimbAction;
+
 
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
@@ -406,6 +415,8 @@ protected:
 
 
 	void OnMove(const FInputActionValue& Value);
+	void OnMoveCompleted(const FInputActionValue& Value);
+	void OnClimbTriggered(const FInputActionValue& Value);
 
 	void OnLook(const FInputActionValue& Value);
 
