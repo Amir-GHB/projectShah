@@ -203,7 +203,7 @@ void ACombatCharacterBase::HandleCombatStateChanged(ECombatState NewState)
 {
 	if (NewState != ECombatState::Idle && ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing())
 	{
-		ClimbRuntimeComponent->StopClimbing();
+		ClimbRuntimeComponent->StopClimbing(NewState != ECombatState::Dead);
 	}
 }
 
