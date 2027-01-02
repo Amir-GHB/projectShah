@@ -190,9 +190,22 @@ void ACombatCharacterBase::BeginPlay()
 
 	InitializePlayerHUD();
 
+	if (CombatComponent)
+	{
+		CombatComponent->OnCombatStateChanged.AddDynamic(this, &ACombatCharacterBase::HandleCombatStateChanged);
+	}
+
 }
 
 
+
+void ACombatCharacterBase::HandleCombatStateChanged(ECombatState NewState)
+{
+	if (NewState != ECombatState::Idle && ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing())
+	{
+		ClimbRuntimeComponent->StopClimbing();
+	}
+}
 
 void ACombatCharacterBase::PossessedBy(AController* NewController)
 
@@ -811,9 +824,8 @@ void ACombatCharacterBase::OnJumpEnded(const FInputActionValue& Value)
 
 
 void ACombatCharacterBase::OnAttackTriggered(const FInputActionValue& Value)
-
 {
-
+	if (ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing()) return;
 	if (CombatComponent) CombatComponent->HandleAttackInput();
 
 }
@@ -841,9 +853,8 @@ void ACombatCharacterBase::OnAttackCanceled(const FInputActionValue& Value)
 
 
 void ACombatCharacterBase::OnAimStarted(const FInputActionValue& Value)
-
 {
-
+	if (ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing()) return;
 	if (!CombatComponent || CombatComponent->CurrentWeaponType != EWeaponType::Rope) return;
 
 	if (CombatComponent->BeginRopeAim()) BeginAimCameraMode();
@@ -863,9 +874,8 @@ void ACombatCharacterBase::OnAimEnded(const FInputActionValue& Value)
 
 
 void ACombatCharacterBase::OnGuardStarted(const FInputActionValue& Value)
-
 {
-
+	if (ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing()) return;
 	if (CombatComponent)
 
 	{
@@ -895,9 +905,8 @@ void ACombatCharacterBase::OnGuardEnded(const FInputActionValue& Value)
 
 
 void ACombatCharacterBase::OnParryTriggered(const FInputActionValue& Value)
-
 {
-
+	if (ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing()) return;
 	if (CombatComponent)
 
 	{
@@ -911,9 +920,8 @@ void ACombatCharacterBase::OnParryTriggered(const FInputActionValue& Value)
 
 
 void ACombatCharacterBase::OnNextWeaponTriggered(const FInputActionValue& Value)
-
 {
-
+	if (ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing()) return;
 	if (CombatComponent)
 
 	{
@@ -927,9 +935,9 @@ void ACombatCharacterBase::OnNextWeaponTriggered(const FInputActionValue& Value)
 
 
 void ACombatCharacterBase::OnInteractTriggered(const FInputActionValue& Value)
-
 {
-	if (CombatComponent && CombatComponent->IsIncapacitated()) return;
+	if ((ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing())
+		|| (CombatComponent && CombatComponent->IsIncapacitated())) return;
 
 
 	if (InteractionComponent)
@@ -945,9 +953,9 @@ void ACombatCharacterBase::OnInteractTriggered(const FInputActionValue& Value)
 
 
 void ACombatCharacterBase::OnSecondaryInteractTriggered(const FInputActionValue& Value)
-
 {
-	if (CombatComponent && CombatComponent->IsIncapacitated()) return;
+	if ((ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing())
+		|| (CombatComponent && CombatComponent->IsIncapacitated())) return;
 
 
 	if (InteractionComponent)
@@ -1155,9 +1163,8 @@ void ACombatCharacterBase::OnHideOnHorseReleased(const FInputActionValue& Value)
 
 
 void ACombatCharacterBase::OnMountTriggered(const FInputActionValue& Value)
-
 {
-
+	if (ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing()) return;
 	if (RidingComponent && (!CombatComponent || (CombatComponent->CurrentCombatState != ECombatState::Dead
 
 		&& CombatComponent->CurrentCombatState != ECombatState::Finishing)))
