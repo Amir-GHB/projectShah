@@ -6,6 +6,7 @@
 #include "Animation/AnimInstance.h"
 #include "combat/CombatTypes.h"
 #include "riding/RidingTypes.h"
+#include "climb/ClimbRuntimeComponent.h"
 #include "CombatAnimInstance.generated.h"
 
 class ACharacter;
@@ -53,6 +54,17 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Combat Animation|Rope")
 	ERopeActionState RopeActionState = ERopeActionState::None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Climbing|Animation")
+	bool bIsClimbing = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Climbing|Animation")
+	EClimbRuntimeState ClimbRuntimeState = EClimbRuntimeState::Inactive;
+	UPROPERTY(BlueprintReadOnly, Category = "Climbing|Animation")
+	EClimbMovementType ClimbMovementType = EClimbMovementType::None;
+	UPROPERTY(BlueprintReadOnly, Category = "Climbing|Animation")
+	EClimbHandSide ClimbHandSide = EClimbHandSide::Right;
+	UPROPERTY(BlueprintReadOnly, Category = "Climbing|Animation")
+	FVector2D ClimbDirection = FVector2D::ZeroVector;
 
 	UFUNCTION(BlueprintPure, Category = "Combat Animation")
 	UCombatComponent* GetCombatComponent() const;
