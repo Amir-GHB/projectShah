@@ -771,6 +771,8 @@ void ACombatCharacterBase::OnClimbTriggered(const FInputActionValue& Value)
 
 	if ((RidingComponent && RidingComponent->IsMounted())
 		|| (CombatComponent && (CombatComponent->IsIncapacitated()
+			|| CombatComponent->IsGuarding()
+			|| CombatComponent->GetRopeActionState() != ERopeActionState::None
 			|| CombatComponent->CurrentCombatState != ECombatState::Idle)))
 	{
 		return;
