@@ -53,6 +53,7 @@
 #include "Engine/DamageEvents.h"
 
 #include "interaction/InteractionComponent.h"
+#include "climb/ClimbRuntimeComponent.h"
 
 
 
@@ -73,6 +74,7 @@ ACombatCharacterBase::ACombatCharacterBase()
 	SearchingEyeExposureComponent = CreateDefaultSubobject<USearchingEyeExposureComponent>(TEXT("SearchingEyeExposureComponent"));
 
 	InteractionComponent = CreateDefaultSubobject<UInteractionComponent>(TEXT("InteractionComponent"));
+	ClimbRuntimeComponent = CreateDefaultSubobject<UClimbRuntimeComponent>(TEXT("ClimbRuntimeComponent"));
 
 	CombatTargetingComponent = CreateDefaultSubobject<UCombatTargetingComponent>(TEXT("CombatTargetingComponent"));
 
@@ -543,7 +545,14 @@ void ACombatCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 		{
 
 			EnhancedInput->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ACombatCharacterBase::OnMove);
+			EnhancedInput->BindAction(MoveAction, ETriggerEvent::Completed, this, &ACombatCharacterBase::OnMoveCompleted);
+			EnhancedInput->BindAction(MoveAction, ETriggerEvent::Canceled, this, &ACombatCharacterBase::OnMoveCompleted);
 
+		}
+
+		if (ClimbAction)
+		{
+			EnhancedInput->BindAction(ClimbAction, ETriggerEvent::Started, this, &ACombatCharacterBase::OnClimbTriggered);
 		}
 
 		if (LookAction)
@@ -710,6 +719,12 @@ void ACombatCharacterBase::OnMove(const FInputActionValue& Value)
 
 	const FVector2D Input = Value.Get<FVector2D>();
 
+	if (ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing())
+	{
+		ClimbRuntimeComponent->SetClimbInput(Input);
+		return;
+	}
+
 	if (!Controller || Input.IsNearlyZero()) return;
 
 
@@ -723,6 +738,33 @@ void ACombatCharacterBase::OnMove(const FInputActionValue& Value)
 }
 
 
+
+void ACombatCharacterBase::OnMoveCompleted(const FInputActionValue& Value)
+{
+	if (ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing())
+	{
+		ClimbRuntimeComponent->SetClimbInput(FVector2D::ZeroVector);
+	}
+}
+
+void ACombatCharacterBase::OnClimbTriggered(const FInputActionValue& Value)
+{
+	if (!ClimbRuntimeComponent) return;
+	if (ClimbRuntimeComponent->IsClimbing())
+	{
+		ClimbRuntimeComponent->StopClimbing();
+		return;
+	}
+
+	if ((RidingComponent && RidingComponent->IsMounted())
+		|| (CombatComponent && (CombatComponent->IsIncapacitated()
+			|| CombatComponent->CurrentCombatState != ECombatState::Idle)))
+	{
+		return;
+	}
+
+	ClimbRuntimeComponent->StartClimbing();
+}
 
 void ACombatCharacterBase::OnLook(const FInputActionValue& Value)
 
@@ -741,6 +783,12 @@ void ACombatCharacterBase::OnLook(const FInputActionValue& Value)
 void ACombatCharacterBase::OnJumpStarted(const FInputActionValue& Value)
 
 {
+
+	if (ClimbRuntimeComponent && ClimbRuntimeComponent->IsClimbing())
+	{
+		ClimbRuntimeComponent->StopClimbing();
+		return;
+	}
 
 	if (CombatComponent && (CombatComponent->CurrentCombatState == ECombatState::Finishing
 
